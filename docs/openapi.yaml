@@ -1,0 +1,60 @@
+openapi: "3.0.3"
+
+info:
+  title: "mind-map-app"
+  version: 1.0.0
+
+paths:
+  /api/mind-maps:
+    post:
+      responses:
+        201:
+          description: Created
+  /api/mind-maps/{mindMapsId}/nodes:
+    post:
+      responses:
+        201:
+          description: Created
+  /api/mind-maps/{mindMapsId}/nodes/{nodesId}:
+    patch:
+      parameters:
+        - name: mindMapsId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: nodesId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  description: ノードの表示テキスト
+              required:
+                - text
+      responses:
+        "200":
+          description: Updated
+    delete:
+      parameters:
+        - name: mindMapsId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: nodesId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
