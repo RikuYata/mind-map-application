@@ -6,17 +6,186 @@ info:
 
 paths:
   /api/mind-maps:
+    get:
+      description: マインドマップ一覧の取得
+      responses:
+        200:
+          description: マインドマップ一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                      description: マインドマップ名
+                    text:
+                      type: string
+                      description: ルートノードのテキスト
+                    createdAt:
+                      type: string
+                      format: date-time
+                      description: 作成日時
+                    updatedAt:
+                      type: string
+                      format: date-time
+                      description: 更新日時
+                  required:
+                    - id
+                    - name
+                    - createdAt
+                    - updatedAt
+      deprecated: false
     post:
+      description: マインドマップの新規作成
+      parameters:
+        - name: mindMapName
+          in: query
+          required: true
+          schema:
+            type: string
+
       responses:
         201:
           description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    description: 更新後のマインドマップ名
+
+  /api/mind-maps/{mindMapsId}:
+    get:
+      description: マインドマップの取得
+      parameters:
+        - name: mindMapsId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
+          description: マインドマップの正規化メタデータ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                    description: マインドマップ名
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        text:
+                          type: string
+                        parent_id:
+                          type: string
+                          nullable: true
+                        sort_order:
+                          type: integer
+                      required:
+                        - id
+                        - text
+                        - sort_order
+                required:
+                  - id
+                  - name
+                  - nodes
+        404:
+          description: マインドマップが見つからない
+
+
+      deprecated: false
+    delete:
+      description: マインドマップの削除
+      parameters:
+        - name: mindMapsId
+          in: path
+          required: true
+          schema:
+            type: string
+
+      responses:
+        204:
+          description: No Content
+      deprecated: false
+    patch:
+      description: マインドマップ名の変更
+      parameters:
+        - name: mindMapsId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: マインドマップ名
+              required:
+                - name
+
+      responses:
+        200:
+          description: Updated
+
   /api/mind-maps/{mindMapsId}/nodes:
     post:
+      description: ノードの追加
+      parameters:
+        - name: mindMapsId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: ノードの情報
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                parent_id:
+                  type: string
+                  description: 親ノードのID
+                text:
+                  type: string
+                  nullable: true
+                  description: ノードのテキスト
+                sort_order:
+                  type: integer
+                  description: 兄弟ノード内の並び順
+              required:
+                - parent_id
+                - text
+                - sort_order
       responses:
         201:
           description: Created
+
   /api/mind-maps/{mindMapsId}/nodes/{nodesId}:
     patch:
+      description: ノードのテキストの変更
       parameters:
         - name: mindMapsId
           in: path
@@ -44,6 +213,7 @@ paths:
         "200":
           description: Updated
     delete:
+      description: ノードの削除
       parameters:
         - name: mindMapsId
           in: path
