@@ -1,0 +1,46 @@
+{
+  "name": "mind-map-application",
+  "version": "1.0.0",
+  "description": "",
+  "homepage": "https://github.com/RikuYata/mind-map-application#readme",
+  "bugs": {
+    "url": "https://github.com/RikuYata/mind-map-application/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RikuYata/mind-map-application.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:client": "vite build",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "dev:client": "vite",
+    "dev:all": "concurrently \"npm run dev\" \"npm run dev:client\"",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "mind-elixir": "^5.12.2",
+    "pg": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.0.0",
+    "concurrently": "^10.0.3",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.0"
+  }
+}

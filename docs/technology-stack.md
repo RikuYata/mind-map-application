@@ -1,16 +1,16 @@
 ## フロントエンド
 ### プログラミング言語
-- HTML / CSS / JavaScript
+- HTML / CSS / TypeScript
 ### パッケージ
 - mind-elixir（マインドマップ UI）
 ### フレームワーク
-- 現状使用予定なし
+- なし（Vanilla TypeScript + Vite）
 
 ## バックエンド
 ### ランタイム
 - Node.js
 ### プログラミング言語
-- JavaScript
+- TypeScript
 ### フレームワーク
 - Express
 ### API
@@ -45,7 +45,7 @@
 
 **Mind Elixir（`mind-elixir`）を採用する。**
 
-1. **スタックとの整合性** — フレームワーク非依存のため、Vanilla JS（HTML / CSS / JavaScript）方針と一致する。
+1. **スタックとの整合性** — フレームワーク非依存のため、Vanilla（HTML / CSS / TypeScript）方針と一致する。
 2. **マインドマップ機能が標準装備** — ノード編集、Undo / Redo、テーマ、エクスポート等を自前実装せずに利用できる。
 3. **拡張性** — プラグイン（`mind.install`）、操作フック（`before`）、イベントバスで将来機能を追加しやすい。
 4. **接続要件への対応** — 親子関係（ツリー）を `nodeData.children` で表現できる（MVP は親子接続のみ）
