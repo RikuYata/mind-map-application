@@ -19,29 +19,31 @@ console.log(data);
 
 // ノードのテキスト変更時
 
-mind.bus.addListener('operation', (operation) =>{
+mind.bus.addListener('operation', (operation) => {
   // ノード追加時
-  if(operation.name == "addChild")
-    {
-      console.log("ノードが追加されたよ");
-      const sortOrder =
-      operation.obj.parent?.children[0].
-      const response =  AddNode(
-        operation.obj.id,
-        operation.obj.parent?.id,
-        operation.obj.topic,
-        operation.obj.parent?.children.
-      )
+  if (operation.name == "addChild") {
+
+    console.log("ノードが追加されたよ");
+    // → parent_id / text / 追加位置をサーバーへPOST
+    const parentId = operation.obj.parent?.id;
+    const text = operation.obj.topic;
+    const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
+    const response = AddNode(
+      "1",
+      parentId,
+      text,
+      sortOrder,
+    );
+
+    // → クライアント側のノードID等を正式値に同期
+    console.log(response);
 
 
 
-
-
-    }
-  if(operation.name == "removeNodes")
-    {
-      console.log("ノードが削除されたよ");
-    }
+  }
+  if (operation.name == "removeNodes") {
+    console.log("ノードが削除されたよ");
+  }
 })
 
 // ノード削除時
@@ -49,11 +51,11 @@ mind.bus.addListener('operation', (operation) =>{
 
 async function AddNode(
   mindMapId: string,
-  parentId: string | null,
+  parentId: string | undefined,
   text: string,
-  sortOrder: number,
-)
-{
+  sortOrder: number | undefined,
+) {
+  console.log(parentId, sortOrder);
   const response = await fetch(`api/mind-maps/${mindMapId}/nodes`,
     {
       method: "POST",
@@ -67,10 +69,9 @@ async function AddNode(
       })
     });
 
-    if(!response.ok)
-    {
-      throw new Error(`ノード追加に失敗: ${response.status}`);
-    }
+  if (!response.ok) {
+    throw new Error(`ノード追加に失敗: ${response.status}`);
+  }
 
-    return response;
+  return response.json();
 }
