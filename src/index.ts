@@ -35,12 +35,12 @@ app.get("/health", (_req, res) => {
 });
 
 app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
-  console.log("ノード追加がサーバー側に届きました");
   const { mindMapsId } = req.params;
   const { parent_id, text, sort_order } = req.body;
 
-  // 2. 本来は DB で存在確認
+  // TODO 2. 本来は DB で存在確認
   // - mindMapsId のマップがあるか
+
   // - parent_id のノードがそのマップに属するか
   // 3. 新ノード作成（ID はサーバー側で採番）
   const newNode = {

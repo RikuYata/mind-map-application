@@ -1,0 +1,42 @@
+{
+  "todo-tree.general.tags": [
+    "TODO",
+    "PEND",
+    "???",
+    "REFACTOR",
+    "BUG"
+  ],
+  "todo-tree.regex.regex": "((//|#|<!--|;|/\\*|^|^[ \\t]*(-|\\d+.))\\s*($TAGS)|^[ \\t]*- \\[ \\])",
+  "todo-tree.highlights.customHighlight": {
+    "TODO": {
+      "icon": "check",
+      "foreground": "#ffffff",
+      "background": "#ffa500",
+      "iconColour": "#ffa500"
+    },
+    "PEND": {
+      "icon": "clock",
+      "foreground": "#000000",
+      "background": "#ffff00",
+      "iconColour": "#ffff00"
+    },
+    "???": {
+      "icon": "question",
+      "foreground": "#000000",
+      "background": "#00bfff",
+      "iconColour": "#00bfff"
+    },
+    "REFACTOR": {
+      "icon": "tools",
+      "foreground": "#000000",
+      "background": "#ffff00",
+      "iconColour": "#ffff00"
+    },
+    "BUG": {
+      "icon": "bug",
+      "foreground": "#ffffff",
+      "background": "#ff0000",
+      "iconColour": "#ff0000"
+    }
+  }
+}
