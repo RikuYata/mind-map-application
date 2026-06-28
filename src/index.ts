@@ -2,9 +2,10 @@ import cors from "cors";
 import express from "express";
 import morgan from "morgan";
 import path from "path";
+import { mainModule } from "process";
 
 //マインドマップデータベース(仮)
-const mindMaps = [
+let mindMaps = [
   {
     id: "1",
     name: "",
@@ -14,7 +15,7 @@ const mindMaps = [
 ];
 
 // ノードデータベース(仮)
-const nodes = [
+let nodes = [
   {
     id: "1",
     mindmap_id: "1",
@@ -55,7 +56,13 @@ app.get("/api/mind-maps/:mindMapsId", (req, res) => {
 
 app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
   const { mindMapsId } = req.params;
-  const { parent_id, text, sort_order } = req.body;
+  const { id, parent_id, text, sort_order } = req.body;
+  // TODO 本来はDBで存在確認
+  const mindMap = mindMaps.find((map) => map.id === mindMapsId);
+
+  if (!mindMap) {
+    return res.status(404).json({ error: "Mind map not found" });
+  }
 
   // TODO 2. 本来は DB で存在確認
   // - mindMapsId のマップがあるか
@@ -63,7 +70,7 @@ app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
   // - parent_id のノードがそのマップに属するか
   // 3. 新ノード作成（ID はサーバー側で採番）
   const newNode = {
-    id: crypto.randomUUID(), // 本番は DB の DEFAULT gen_random_uuid() 等
+    id: id, // フロント(MindElixir)が発行したIDをそのまま採用
     mindmap_id: mindMapsId,
     text: text,
     parent_id: parent_id,
@@ -74,6 +81,48 @@ app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
   // 4. 201 Created
   return res.status(201).json(nodes);
 });
+
+app.post("/api/mind-maps/:mindMapsId/nodes/:nodesId", (req, res) => {
+  const { mindMapsId, nodesId } = req.params;
+  // TODO 本来はDBで存在確認
+  const mindMap = mindMaps.find((map) => map.id === mindMapsId);
+
+  if (!mindMap) {
+    return res.status(404).json({ error: "Mind map not found" });
+  }
+
+  // TODO 本来はDBで存在確認
+  // 子孫も削除: 削除対象(自身 + 子孫)のIDを収集する
+  const idsToRemove = new Set<string>([nodesId]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const node of nodes) {
+      if (
+        node.mindmap_id === mindMapsId &&
+        node.parent_id !== null &&
+        idsToRemove.has(node.parent_id) &&
+        !idsToRemove.has(node.id)
+      ) {
+        idsToRemove.add(node.id);
+        added = true;
+      }
+    }
+  }
+
+  nodes = nodes.filter((node) => {
+    if (node.mindmap_id !== mindMapsId) {
+      return true;
+    }
+    return !idsToRemove.has(node.id);
+  });
+
+  //PEND DEBUG: デバッグ用レスポンス。本番では res.status(204).end() に戻す
+  return res.status(200).json({
+    removed_ids: [...idsToRemove],
+    remaining_nodes: nodes.filter((node) => node.mindmap_id === mindMapsId),
+  });
+})
 
 app.use(express.static(frontendDist));
 

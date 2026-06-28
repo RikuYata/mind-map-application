@@ -100,6 +100,7 @@ async function loadMindMap(mindMapId: string): Promise<MindMapResponse> {
 
 async function AddNode(
   mindMapId: string,
+  id: string,
   parentId: string | undefined,
   text: string,
   sortOrder: number | undefined,
@@ -110,6 +111,7 @@ async function AddNode(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
+      id,
       parent_id: parentId,
       text,
       sort_order: sortOrder,
@@ -123,18 +125,42 @@ async function AddNode(
   return response.json();
 }
 
+async function RemoveNode(
+  mindMapId: string,
+  nodeId: string
+) {
+  const response = await fetch(`/api/mind-maps/${mindMapId}/nodes/${nodeId}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`ノード削除に失敗: ${response.status}`);
+  }
+
+  return response.json();
+}
+
 function setupOperationListener(mindMapId: string) {
-  mind.bus.addListener("operation", (operation) => {
+  mind.bus.addListener("operation", async (operation) => {
     if (operation.name === "addChild") {
+      const id = operation.obj.id;
       const parentId = operation.obj.parent?.id;
       const text = operation.obj.topic;
       const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
 
-      void AddNode(mindMapId, parentId, text, sortOrder);
+      //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
+      const response = await AddNode(mindMapId, id, parentId, text, sortOrder);
+      console.log(response);
     }
 
     if (operation.name === "removeNodes") {
-      console.log("ノードが削除されたよ");
+      const nodeId = operation.objs[0]?.id;
+      //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
+      const response = await RemoveNode(mindMapId, nodeId);
+      console.log(response);
     }
   });
 }
