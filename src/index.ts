@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
-import morgan from "morgan"
+import morgan from "morgan";
+import path from "path";
 
 //マインドマップデータベース(仮)
 const mindMaps = [
@@ -17,7 +18,7 @@ const nodes = [
   {
     id: "1",
     mindmap_id: "1",
-    text: "中心トピック",
+    text: "demo",
     parent_id: null,
     sort_order: 0,
   },
@@ -25,6 +26,7 @@ const nodes = [
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
+const frontendDist = path.join(__dirname, "..", "dist-frontend");
 
 app.use(morgan("dev"));
 app.use(cors());
@@ -32,6 +34,23 @@ app.use(express.json());
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
+});
+
+app.get("/api/mind-maps/:mindMapsId", (req, res) => {
+  const { mindMapsId } = req.params;
+  const mindMap = mindMaps.find((map) => map.id === mindMapsId);
+
+  if (!mindMap) {
+    return res.status(404).json({ error: "Mind map not found" });
+  }
+
+  const mapNodes = nodes.filter((node) => node.mindmap_id === mindMapsId);
+
+  return res.json({
+    id: mindMap.id,
+    name: mindMap.name,
+    nodes: mapNodes,
+  });
 });
 
 app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
@@ -54,7 +73,16 @@ app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
   nodes.push(newNode);
   // 4. 201 Created
   return res.status(201).json(nodes);
-})
+});
+
+app.use(express.static(frontendDist));
+
+const sendIndexHtml = (_req: express.Request, res: express.Response) => {
+  res.sendFile(path.join(frontendDist, "index.html"));
+};
+
+app.get("/", sendIndexHtml);
+app.get("/mind-maps/:mindMapsId", sendIndexHtml);
 
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);

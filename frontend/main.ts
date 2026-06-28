@@ -1,7 +1,19 @@
 import MindElixir from "mind-elixir";
 import "mind-elixir/style.css";
 import "./style.css";
-import { METHODS } from "node:http";
+
+type ApiNode = {
+  id: string;
+  text: string;
+  parent_id: string | null;
+  sort_order: number;
+};
+
+type MindMapResponse = {
+  id: string;
+  name: string;
+  nodes: ApiNode[];
+};
 
 const mind = new MindElixir({
   el: "#map",
@@ -13,41 +25,78 @@ const mind = new MindElixir({
   keypress: true,
 });
 
-mind.init(MindElixir.new("中心トピック"));
-const data = mind.getData();
-console.log(data);
+function getMindMapIdFromUrl(): string | null {
+  const match = window.location.pathname.match(/^\/mind-maps\/([^/]+)$/);
+  return match?.[1] ?? null;
+}
 
-// ノードのテキスト変更時
-
-mind.bus.addListener('operation', (operation) => {
-  // ノード追加時
-  if (operation.name == "addChild") {
-
-    console.log("ノードが追加されたよ");
-    // → parent_id / text / 追加位置をサーバーへPOST
-    const parentId = operation.obj.parent?.id;
-    const text = operation.obj.topic;
-    const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
-    const response = AddNode(
-      "1",
-      parentId,
-      text,
-      sortOrder,
-    );
-
-    // → クライアント側のノードID等を正式値に同期
-    console.log(response);
-
-
-
+function buildMindElixirData(nodes: ApiNode[]) {
+  const root = nodes.find((node) => node.parent_id === null);
+  if (!root) {
+    return MindElixir.new("中心トピック");
   }
-  if (operation.name == "removeNodes") {
-    console.log("ノードが削除されたよ");
+
+  const nodeMap = new Map(
+    nodes.map((node) => [
+      node.id,
+      {
+        topic: node.text,
+        id: node.id,
+        children: [] as Array<{ topic: string; id: string; children: unknown[] }>,
+      },
+    ]),
+  );
+
+  for (const node of nodes) {
+    if (!node.parent_id) {
+      continue;
+    }
+
+    const parent = nodeMap.get(node.parent_id);
+    const current = nodeMap.get(node.id);
+    if (parent && current) {
+      parent.children.push(current);
+    }
   }
-})
 
-// ノード削除時
+  for (const node of nodes) {
+    if (!node.parent_id) {
+      continue;
+    }
 
+    const parent = nodeMap.get(node.parent_id);
+    if (!parent) {
+      continue;
+    }
+
+    parent.children.sort((a, b) => {
+      const aOrder = nodes.find((item) => item.id === a.id)?.sort_order ?? 0;
+      const bOrder = nodes.find((item) => item.id === b.id)?.sort_order ?? 0;
+      return aOrder - bOrder;
+    });
+  }
+
+  const rootData = nodeMap.get(root.id);
+  if (!rootData) {
+    return MindElixir.new("中心トピック");
+  }
+
+  return {
+    nodeData: {
+      ...rootData,
+      root: true,
+    },
+  } as ReturnType<typeof MindElixir.new>;
+}
+
+async function loadMindMap(mindMapId: string): Promise<MindMapResponse> {
+  const response = await fetch(`/api/mind-maps/${mindMapId}`);
+  if (!response.ok) {
+    throw new Error(`マインドマップの取得に失敗: ${response.status}`);
+  }
+
+  return response.json();
+}
 
 async function AddNode(
   mindMapId: string,
@@ -55,19 +104,17 @@ async function AddNode(
   text: string,
   sortOrder: number | undefined,
 ) {
-  console.log(parentId, sortOrder);
-  const response = await fetch(`api/mind-maps/${mindMapId}/nodes`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        parent_id: parentId,
-        text,
-        sort_order: sortOrder
-      })
-    });
+  const response = await fetch(`/api/mind-maps/${mindMapId}/nodes`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      parent_id: parentId,
+      text,
+      sort_order: sortOrder,
+    }),
+  });
 
   if (!response.ok) {
     throw new Error(`ノード追加に失敗: ${response.status}`);
@@ -75,3 +122,35 @@ async function AddNode(
 
   return response.json();
 }
+
+function setupOperationListener(mindMapId: string) {
+  mind.bus.addListener("operation", (operation) => {
+    if (operation.name === "addChild") {
+      const parentId = operation.obj.parent?.id;
+      const text = operation.obj.topic;
+      const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
+
+      void AddNode(mindMapId, parentId, text, sortOrder);
+    }
+
+    if (operation.name === "removeNodes") {
+      console.log("ノードが削除されたよ");
+    }
+  });
+}
+
+async function main() {
+  const mindMapId = getMindMapIdFromUrl();
+  if (!mindMapId) {
+    console.log("マインドマップが見つかりませんでした");
+    return;
+  }
+
+  const data = await loadMindMap(mindMapId);
+  mind.init(buildMindElixirData(data.nodes));
+  setupOperationListener(mindMapId);
+}
+
+main().catch((error) => {
+  console.error(error);
+});
