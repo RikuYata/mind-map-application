@@ -143,6 +143,29 @@ async function RemoveNode(
   return response.json();
 }
 
+async function EditNodeText(
+  mindMapId: string,
+  nodeId: string,
+  editText: string
+) {
+  const response = await fetch(`/api/mind-maps/${mindMapId}/nodes/${nodeId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(
+      {
+        text: editText
+      })
+  });
+
+  if (!response.ok) {
+    throw new Error(`ノードのテキスト編集に失敗: ${response.status}`);
+  }
+
+  return response.json();
+}
+
 function setupOperationListener(mindMapId: string) {
   mind.bus.addListener("operation", async (operation) => {
     if (operation.name === "addChild") {
@@ -160,6 +183,16 @@ function setupOperationListener(mindMapId: string) {
       const nodeId = operation.objs[0]?.id;
       //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
       const response = await RemoveNode(mindMapId, nodeId);
+      console.log(response);
+    }
+
+    if (operation.name === "finishEdit") {
+      // テキストの編集が完了した
+      // 具体的な動作: テキスト編集後 Enter, Tab, カーソルを外に移す 
+      const nodeId = operation.obj.id;
+      const editText = operation.obj.topic;
+
+      const response = await EditNodeText(mindMapId, nodeId, editText);
       console.log(response);
     }
   });

@@ -2,7 +2,6 @@ import cors from "cors";
 import express from "express";
 import morgan from "morgan";
 import path from "path";
-import { mainModule } from "process";
 
 //マインドマップデータベース(仮)
 let mindMaps = [
@@ -81,6 +80,22 @@ app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
   // 4. 201 Created
   return res.status(201).json(nodes);
 });
+
+app.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", (req, res) => {
+  const { mindMapsId, nodesId } = req.params;
+  const { text } = req.body;
+
+  // TODO 本来はDBで存在確認
+  const node = nodes.find(
+    (node) => node.mindmap_id === mindMapsId && node.id === nodesId,
+  );
+  if (!node) {
+    return res.status(404).json({ error: "Node not found" });
+  }
+  node.text = text;
+  return res.status(200).json(node);
+
+})
 
 app.post("/api/mind-maps/:mindMapsId/nodes/:nodesId", (req, res) => {
   const { mindMapsId, nodesId } = req.params;
