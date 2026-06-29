@@ -3,6 +3,10 @@ import express from "express";
 import morgan from "morgan";
 import path from "path";
 
+import { Client } from 'pg'
+import "dotenv/config"
+
+
 //マインドマップデータベース(仮)
 let mindMaps = [
   {
@@ -151,3 +155,12 @@ app.get("/mind-maps/:mindMapsId", sendIndexHtml);
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
+
+void (async () => {
+  const client = await new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  const res = await client.query('SELECT * from "mind_maps"');
+  console.log(res) // Hello world!
+  await client.end()
+
+})();
