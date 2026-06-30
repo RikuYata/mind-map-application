@@ -40,8 +40,12 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.get("/api/mind-maps/:mindMapsId", (req, res) => {
+app.get("/api/mind-maps/:mindMapsId", async (req, res) => {
   const { mindMapsId } = req.params;
+  const conn = await ConnectToDatabase();
+  const dbRes = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
+  console.log("DB response:", dbRes.rows);
+  await conn.end()
   const mindMap = mindMaps.find((map) => map.id === mindMapsId);
 
   if (!mindMap) {
@@ -156,11 +160,7 @@ app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
 
-void (async () => {
+async function ConnectToDatabase() {
   const client = await new Client({ connectionString: process.env.DATABASE_URL });
-  await client.connect();
-  const res = await client.query('SELECT * from "mind_maps"');
-  console.log(res) // Hello world!
-  await client.end()
-
-})();
+  return await client.connect();
+}
