@@ -42,17 +42,19 @@ app.get("/health", (_req, res) => {
 
 app.get("/api/mind-maps/:mindMapsId", async (req, res) => {
   const { mindMapsId } = req.params;
-  const conn = await ConnectToDatabase();
-  const dbRes = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
-  console.log("DB response:", dbRes.rows);
-  await conn.end()
-  const mindMap = mindMaps.find((map) => map.id === mindMapsId);
 
-  if (!mindMap) {
+  const conn = await ConnectToDatabase();
+  const mindMapRes = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
+  if (mindMapRes.rowCount === 0) {
+    await conn.end();
     return res.status(404).json({ error: "Mind map not found" });
   }
 
-  const mapNodes = nodes.filter((node) => node.mindmap_id === mindMapsId);
+  const nodesRes = await conn.query(`select * from nodes where mindmap_id = $1`, [mindMapsId]);
+  await conn.end();
+
+  const mindMap = mindMapRes.rows[0];
+  const mapNodes = nodesRes.rows;
 
   return res.json({
     id: mindMap.id,
