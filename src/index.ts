@@ -5,6 +5,7 @@ import path from "path";
 
 import { Client } from 'pg'
 import "dotenv/config"
+import { randomUUID } from "crypto";
 
 
 //マインドマップデータベース(仮)
@@ -63,32 +64,35 @@ app.get("/api/mind-maps/:mindMapsId", async (req, res) => {
   });
 });
 
-app.post("/api/mind-maps/:mindMapsId/nodes", (req, res) => {
+app.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
   const { mindMapsId } = req.params;
   const { id, parent_id, text, sort_order } = req.body;
-  // TODO 本来はDBで存在確認
-  const mindMap = mindMaps.find((map) => map.id === mindMapsId);
 
-  if (!mindMap) {
+  const conn = await ConnectToDatabase();
+  let addNodes;
+  try {
+
+    const mindMapRes = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
+    if (mindMapRes.rowCount === 0) {
+      await conn.end();
+      return res.status(404).json({ error: "Mind map not found" });
+    }
+
+    // - parent_id のノードがそのマップに属するか
+
+
+    // ノード追加（ID はサーバー側で採番）
+    const nodeId = randomUUID()
+    addNodes = await conn.query(`insert into nodes (id, mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4, $5)`, [nodeId, mindMapsId, text, parent_id, sort_order]);
+  } catch (error) {
+    await conn.end();
     return res.status(404).json({ error: "Mind map not found" });
+  } finally {
+    await conn.end();
   }
 
-  // TODO 2. 本来は DB で存在確認
-  // - mindMapsId のマップがあるか
-
-  // - parent_id のノードがそのマップに属するか
-  // 3. 新ノード作成（ID はサーバー側で採番）
-  const newNode = {
-    id: id, // フロント(MindElixir)が発行したIDをそのまま採用
-    mindmap_id: mindMapsId,
-    text: text,
-    parent_id: parent_id,
-    sort_order: sort_order,
-  };
-
-  nodes.push(newNode);
   // 4. 201 Created
-  return res.status(201).json(nodes);
+  return res.status(201).json(addNodes);
 });
 
 app.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", (req, res) => {
