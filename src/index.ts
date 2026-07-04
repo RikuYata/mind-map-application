@@ -8,27 +8,6 @@ import "dotenv/config"
 import { randomUUID } from "crypto";
 
 
-//マインドマップデータベース(仮)
-let mindMaps = [
-  {
-    id: "1",
-    name: "",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-];
-
-// ノードデータベース(仮)
-let nodes = [
-  {
-    id: "1",
-    mindmap_id: "1",
-    text: "demo",
-    parent_id: null,
-    sort_order: 0,
-  },
-];
-
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 const frontendDist = path.join(__dirname, "..", "dist-frontend");
@@ -78,12 +57,20 @@ app.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
       return res.status(404).json({ error: "Mind map not found" });
     }
 
-    // - parent_id のノードがそのマップに属するか
+    // PEND フロント側のparent_idとサーバー側で採番されたparent_idが異なるためparent_idがないとなりエラーが返されてしまう。
+    // // - parent_id のノードがそのマップに属するか
+    // const query2 = await conn.query(`select * from nodes where parent_id = $1`, [parent_id]);
+    // if (query2.rowCount === 0) {
+    //   await conn.end();
+    //   return res.status(404).json({ error: `The node whose parent_id is ${parent_id} is not found ` });
+    // }
 
+    // PEND ノード追加時クライアント側のIDをサーバー側で生成したものに反映させていないため不整合が起きる。
+    // // ノード追加（ID はサーバー側で採番）
+    // const nodeId = randomUUID()
+    // addNodes = await conn.query(`insert into nodes (id, mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4, $5)`, [id, mindMapsId, text, parent_id, sort_order]);
 
-    // ノード追加（ID はサーバー側で採番）
-    const nodeId = randomUUID()
-    addNodes = await conn.query(`insert into nodes (id, mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4, $5)`, [nodeId, mindMapsId, text, parent_id, sort_order]);
+    addNodes = await conn.query(`insert into nodes (id, mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4, $5)`, [id, mindMapsId, text, parent_id, sort_order]);
   } catch (error) {
     await conn.end();
     return res.status(404).json({ error: "Mind map not found" });
@@ -95,62 +82,57 @@ app.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
   return res.status(201).json(addNodes);
 });
 
-app.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", (req, res) => {
+app.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
+  console.log("a");
   const { mindMapsId, nodesId } = req.params;
   const { text } = req.body;
 
-  // TODO 本来はDBで存在確認
-  const node = nodes.find(
-    (node) => node.mindmap_id === mindMapsId && node.id === nodesId,
-  );
-  if (!node) {
-    return res.status(404).json({ error: "Node not found" });
+  const conn = await ConnectToDatabase();
+  let editText;
+  try {
+    const query1 = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
+    if (query1.rowCount === 0) {
+      await conn.end();
+      return res.status(404).json({ error: "Mind map not found" });
+    }
+
+    // テキスト編集
+    editText = await conn.query(`update nodes set text = $1 where id = $2`, [text, nodesId]);
+  } catch (error) {
+    await conn.end();
+
+    return res.status(404).json({ error });
+  } finally {
+    await conn.end();
   }
-  node.text = text;
-  return res.status(200).json(node);
+
+  return res.status(200).json(editText);
 
 })
 
-app.post("/api/mind-maps/:mindMapsId/nodes/:nodesId", (req, res) => {
+app.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
   const { mindMapsId, nodesId } = req.params;
-  // TODO 本来はDBで存在確認
-  const mindMap = mindMaps.find((map) => map.id === mindMapsId);
 
-  if (!mindMap) {
-    return res.status(404).json({ error: "Mind map not found" });
-  }
-
-  // TODO 本来はDBで存在確認
-  // 子孫も削除: 削除対象(自身 + 子孫)のIDを収集する
-  const idsToRemove = new Set<string>([nodesId]);
-  let added = true;
-  while (added) {
-    added = false;
-    for (const node of nodes) {
-      if (
-        node.mindmap_id === mindMapsId &&
-        node.parent_id !== null &&
-        idsToRemove.has(node.parent_id) &&
-        !idsToRemove.has(node.id)
-      ) {
-        idsToRemove.add(node.id);
-        added = true;
-      }
+  const conn = await ConnectToDatabase();
+  let deleteNodes;
+  try {
+    const query1 = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
+    if (query1.rowCount === 0) {
+      await conn.end();
+      return res.status(404).json({ error: "Mind map not found" });
     }
-  }
 
-  nodes = nodes.filter((node) => {
-    if (node.mindmap_id !== mindMapsId) {
-      return true;
-    }
-    return !idsToRemove.has(node.id);
-  });
+    deleteNodes = await conn.query(`delete from nodes where id = $2 AND mindmap_id = $1 RETURNING id`, [mindMapsId, nodesId]);
+  } catch (error) {
+    await conn.end();
+    return res.status(404).json(error);
+  }
+  finally {
+    conn.end();
+  }
 
   //PEND DEBUG: デバッグ用レスポンス。本番では res.status(204).end() に戻す
-  return res.status(200).json({
-    removed_ids: [...idsToRemove],
-    remaining_nodes: nodes.filter((node) => node.mindmap_id === mindMapsId),
-  });
+  return res.status(200).json(deleteNodes);
 })
 
 app.use(express.static(frontendDist));

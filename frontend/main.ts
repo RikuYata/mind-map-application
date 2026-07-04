@@ -130,7 +130,7 @@ async function RemoveNode(
   nodeId: string
 ) {
   const response = await fetch(`/api/mind-maps/${mindMapId}/nodes/${nodeId}`, {
-    method: "POST",
+    method: "DELETE",
     headers: {
       "Content-Type": "application/json",
     },
