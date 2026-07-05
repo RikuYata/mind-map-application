@@ -20,6 +20,8 @@ app.use(express.json());
 app.use(mindMapRouter);
 app.use(nodeRouter);
 
+app.use(ErrorHandler);
+
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
@@ -36,3 +38,10 @@ app.get("/mind-maps/:mindMapsId", sendIndexHtml);
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
+
+function ErrorHandler(err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) {
+  console.log('Unexpected error occurred', err);
+  res.status(500).send({
+    message: 'Unexpected error occured'
+  });
+}
