@@ -27,6 +27,7 @@ mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
 });
 
 async function ConnectToDatabase() {
-    const client = await new Client({ connectionString: process.env.DATABASE_URL });
-    return await client.connect();
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    return client;
 }
