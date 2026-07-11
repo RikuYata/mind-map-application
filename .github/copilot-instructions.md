@@ -106,6 +106,24 @@ Before finalizing changes, Copilot should verify:
 - Large stylistic rewrites unrelated to the task.
 - Silent behavior changes without explicit rationale.
 
+## Commit Message Rules
+- Format: `<type>(<scope>): <日本語での概要>`
+  - scope は省略可（変更が単一領域に閉じない場合など）。
+- Use one of these types:
+  - feat: 新機能
+  - fix: バグ修正
+  - docs: ドキュメントのみの変更
+  - style: フォーマットなど動作に影響しない変更
+  - refactor: 挙動を変えないコード整理
+  - test: テストの追加・修正
+  - chore: 雑務（依存更新・設定変更など）
+  - perf: パフォーマンス改善
+  - build: ビルド関連（vite, tsconfig 等）
+  - ci: CI/CD 関連
+- 概要は日本語・簡潔・命令形で書く（例: `feat: マインドマップ削除APIを追加`）。
+- 本文（body）が必要な場合は、空行を1行挟んで日本語で背景・理由を追記してよい。
+- 1コミット1目的を推奨し、無関係な変更を混在させない。
+
 ## Preferred Response Style
 - Explain what changed and why in concrete terms.
 - Reference touched files and any behavioral impact.
