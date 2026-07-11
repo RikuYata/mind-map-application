@@ -31,4 +31,34 @@ export class MindMapGateway {
         }
     }
 
+    async create(conn: Client, name: string, rootNodeId: string): Promise<MindMapRecord | undefined> {
+        try {
+
+            // マインドマップ作成
+            const createMindmap = await conn.query(`insert into mind_maps (name) values ($1) returning *`, [name]);
+            if (createMindmap.rowCount === 0) {
+                return undefined;
+            }
+
+            // ルートノード作成
+            const mindMap = createMindmap.rows[0];
+            const createNode = await conn.query(`insert into nodes (id, mindmap_id, text) values ($1, $2, $3) returning *`, [rootNodeId, mindMap['id'], mindMap['text']]);
+            if (createNode.rowCount === 0) {
+                return undefined;
+            }
+            const rootNode = createNode.rows[0];
+
+            return new MindMapRecord(
+                mindMap['id'],
+                mindMap['name'],
+                mindMap['created_at'],
+                mindMap['updated_at'],
+                [...rootNode]
+            );
+        }
+        catch (error) {
+            return undefined;
+        }
+    }
+
 }

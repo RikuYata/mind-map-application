@@ -1,6 +1,7 @@
 import express from "express"
 import { Client } from "pg"
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
+import { ftruncate } from "fs";
 
 export const mindMapRouter = express.Router();
 
@@ -27,6 +28,26 @@ mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
     }
 
 });
+
+// TODO フロント側ではリクエストボディにルートIDとマインドマップ名を渡す
+mindMapRouter.post("/api/mind-maps", async (req, res) => {
+    const { text, nodesId } = req.body;
+
+    const conn = await ConnectToDatabase();
+
+    try {
+        const result = await mindmapGateway.create(conn, text, nodesId);
+        if (!result) {
+            return res.status(500).json({ error: "Failed to create mind map" });
+        }
+
+        return res.status(201).json(result);
+    } catch (error) {
+        return res.status(404).json({ error });
+    } finally {
+        conn.end();
+    }
+})
 
 async function ConnectToDatabase() {
     const client = new Client({ connectionString: process.env.DATABASE_URL });
