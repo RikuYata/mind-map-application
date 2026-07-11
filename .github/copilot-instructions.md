@@ -49,6 +49,15 @@ Reason:
   - *_record.ts for record/value objects
 - Prefer explicit class names such as MindMapGateway, NodeGateway.
 
+## Code Style
+- Variables: use camelCase.
+- Classes: use PascalCase.
+- Class fields: prefix with _ and use camelCase.
+- Class methods: use camelCase.
+- Functions: use camelCase.
+- Entry points: keep standard entry points such as main() lowercase.
+- File names: use lower_snake_case for backend source files.
+
 ## Backend Implementation Guidelines
 - Follow existing async/await style.
 - Keep error handling explicit and user-safe.
