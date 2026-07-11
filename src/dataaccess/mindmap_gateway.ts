@@ -11,9 +11,6 @@ export class MindMapGateway {
             }
 
             const nodesRes = await conn.query(`select * from nodes where mindmap_id = $1`, [mindMapsId]);
-            if (nodesRes.rowCount == 0) {
-                return undefined;
-            }
 
             const mindMap = mindMapRes.rows[0];
             const mapNodes = nodesRes.rows;
@@ -42,7 +39,7 @@ export class MindMapGateway {
 
             // ルートノード作成
             const mindMap = createMindmap.rows[0];
-            const createNode = await conn.query(`insert into nodes (id, mindmap_id, text) values ($1, $2, $3) returning *`, [rootNodeId, mindMap['id'], mindMap['text']]);
+            const createNode = await conn.query(`insert into nodes (id, mindmap_id, text) values ($1, $2, $3) returning *`, [rootNodeId, mindMap['id'], name]);
             if (createNode.rowCount === 0) {
                 return undefined;
             }
@@ -53,7 +50,7 @@ export class MindMapGateway {
                 mindMap['name'],
                 mindMap['created_at'],
                 mindMap['updated_at'],
-                [...rootNode]
+                [rootNode]
             );
         }
         catch (error) {

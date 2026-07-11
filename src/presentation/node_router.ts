@@ -1,11 +1,7 @@
 import express from "express";
 import { Client } from 'pg'
 
-import { randomUUID } from "crypto";
-
 import { NodeGateway } from "../dataaccess/node_gateway";
-import { error } from "console";
-import { noDeprecation } from "process";
 
 export const nodeRouter = express.Router();
 
@@ -36,7 +32,7 @@ nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) =
 
     const conn = await ConnectToDatabase();
     try {
-        const editText = nodeGateWay.edit(conn, mindMapsId, nodesId, text);
+        const editText = await nodeGateWay.edit(conn, mindMapsId, nodesId, text);
         if (!editText) {
             return res.status(404).json({ error: "Mind map not found" });
         }
@@ -44,8 +40,7 @@ nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) =
         return res.status(200).json(editText);
 
     } catch (error) {
-        await conn.end();
-        return res.status(404).json({ error });
+
     } finally {
         await conn.end();
     }
@@ -62,16 +57,12 @@ nodeRouter.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) 
             return res.status(404).json({ error: "Mind map not found" });
         }
 
-        //PEND DEBUG: デバッグ用レスポンス。本番では res.status(204).end() に戻す
-        return res.status(200).json(deleteNodes);
+        return res.status(204).end();
     } catch (error) {
-        await conn.end();
         return res.status(404).json({ error });
+    } finally {
+        await conn.end();
     }
-    finally {
-        conn.end();
-    }
-
 })
 
 async function ConnectToDatabase() {

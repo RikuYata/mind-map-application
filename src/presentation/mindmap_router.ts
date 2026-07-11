@@ -1,7 +1,6 @@
 import express from "express"
 import { Client } from "pg"
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
-import { ftruncate } from "fs";
 
 export const mindMapRouter = express.Router();
 

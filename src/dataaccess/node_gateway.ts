@@ -46,6 +46,9 @@ export class NodeGateway {
 
             // テキスト編集
             const editText = await conn.query(`update nodes set text = $1 where id = $2 returning *`, [text, nodeId]);
+            if (editText.rowCount === 0) {
+                return undefined;
+            }
             const record = editText.rows[0];
             return new NodeRecord(
                 record['id'],
@@ -68,6 +71,9 @@ export class NodeGateway {
             }
 
             const deleteNodes = await conn.query(`delete from nodes where id = $2 AND mindmap_id = $1 RETURNING *`, [mindMapsId, nodeId]);
+            if (deleteNodes.rowCount === 0) {
+                return undefined;
+            }
             const record = deleteNodes.rows[0];
             return new NodeRecord(
                 record['id'],
