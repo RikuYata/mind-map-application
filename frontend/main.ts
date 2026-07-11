@@ -175,15 +175,13 @@ function setupOperationListener(mindMapId: string) {
       const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
 
       //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
-      const response = await AddNode(mindMapId, id, parentId, text, sortOrder);
-      console.log(response);
+      await AddNode(mindMapId, id, parentId, text, sortOrder);
     }
 
     if (operation.name === "removeNodes") {
       const nodeId = operation.objs[0]?.id;
       //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
-      const response = await RemoveNode(mindMapId, nodeId);
-      console.log(response);
+      await RemoveNode(mindMapId, nodeId);
     }
 
     if (operation.name === "finishEdit") {
@@ -192,8 +190,7 @@ function setupOperationListener(mindMapId: string) {
       const nodeId = operation.obj.id;
       const editText = operation.obj.topic;
 
-      const response = await EditNodeText(mindMapId, nodeId, editText);
-      console.log(response);
+      await EditNodeText(mindMapId, nodeId, editText);
     }
   });
 }
@@ -201,12 +198,16 @@ function setupOperationListener(mindMapId: string) {
 async function main() {
   const mindMapId = getMindMapIdFromUrl();
   if (!mindMapId) {
-    console.log("マインドマップが見つかりませんでした");
     return;
   }
 
   const data = await loadMindMap(mindMapId);
-  mind.init(buildMindElixirData(data.nodes));
+  const nodes = Array.isArray(data.nodes) ? data.nodes : [];
+  if (!Array.isArray(data.nodes)) {
+    console.error("不正なAPIレスポンスです。nodes が配列ではありません", data);
+  }
+
+  mind.init(buildMindElixirData(nodes));
   setupOperationListener(mindMapId);
 }
 

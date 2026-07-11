@@ -17,15 +17,13 @@ mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
             return res.status(404).json({ error: "Mind map not found" });
         }
 
-        return res.status(200).json({ result });
+        return res.status(200).json(result);
 
     } catch (error) {
-        conn.end();
         return res.status(404).json({ error });
 
     } finally {
         conn.end();
-        return res.status(404).json();
     }
 
 });
