@@ -29,6 +29,32 @@ export class MindMapGateway {
         }
     }
 
+    async findAll(conn: Client): Promise<MindMapRecord[] | undefined> {
+        try {
+            const mindMapsRes = await conn.query(`select * from mind_maps`);
+            if (mindMapsRes.rowCount === 0) {
+                return undefined;
+            }
+
+            // 一覧取得ではノードは不要、データを軽くするために空のノードを返す
+            const mindMaps = mindMapsRes.rows.map((mindMap) => {
+                return new MindMapRecord(
+                    mindMap['id'],
+                    mindMap['name'],
+                    mindMap['created_at'],
+                    mindMap['updated_at'],
+                    []
+                );
+            });
+
+            return mindMaps;
+
+        }
+        catch (error) {
+            return undefined;
+        }
+    }
+
     async create(conn: Client, name: string, rootNodeId: string): Promise<MindMapRecord | undefined> {
         try {
 

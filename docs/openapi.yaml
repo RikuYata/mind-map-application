@@ -42,12 +42,22 @@ paths:
       deprecated: false
     post:
       description: マインドマップの新規作成
-      parameters:
-        - name: mindMapName
-          in: query
-          required: true
-          schema:
-            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  description: ルートノードのテキスト（マインドマップ名として使用）
+                nodesId:
+                  type: string
+                  description: フロント(MindElixir)が発行したルートノードID
+              required:
+                - text
+                - nodesId
 
       responses:
         201:
@@ -59,7 +69,7 @@ paths:
                 properties:
                   name:
                     type: string
-                    description: 更新後のマインドマップ名
+                    description: 作成されたマインドマップ名
 
   /api/mind-maps/{mindMapsId}:
     get:
@@ -107,7 +117,6 @@ paths:
                   - nodes
         404:
           description: マインドマップが見つからない
-
 
       deprecated: false
     delete:

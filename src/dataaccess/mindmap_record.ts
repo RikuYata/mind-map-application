@@ -7,6 +7,8 @@ export class MindMapRecord {
         return {
             id: this._id,
             name: this._name,
+            createdAt: this._createdAt,
+            updatedAt: this._updatedAt,
             nodes: this._nodes,
         };
     }

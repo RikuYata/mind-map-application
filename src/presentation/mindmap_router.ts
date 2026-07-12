@@ -7,6 +7,24 @@ export const mindMapRouter = express.Router();
 
 const mindmapGateway = new MindMapGateway();
 
+mindMapRouter.get("/api/mind-maps", async (req, res) => {
+    const conn = await ConnectToDatabase();
+    try {
+        const result = await mindmapGateway.findAll(conn);
+        if (!result) {
+            return res.status(500).json({ error: "Mind map not found" });
+        }
+
+        return res.status(200).json(result);
+
+    } catch (error) {
+        return res.status(404).json({ error });
+
+    } finally {
+        await conn.end();
+    }
+})
+
 mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
     const { mindMapsId } = req.params;
 
@@ -21,10 +39,10 @@ mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
         return res.status(200).json(result);
 
     } catch (error) {
-        return res.status(404).json({ error });
+        return res.status(404).json({ error: "Internal server error" });
 
     } finally {
-        conn.end();
+        await conn.end();
     }
 
 });
@@ -47,7 +65,7 @@ mindMapRouter.post("/api/mind-maps", async (req, res) => {
     } catch (error) {
         return res.status(404).json({ error });
     } finally {
-        conn.end();
+        await conn.end();
     }
 })
 
@@ -64,7 +82,7 @@ mindMapRouter.delete("/api/mind-maps/:mindMapsId", async (req, res) => {
     } catch (error) {
         return res.status(404).json({ error });
     } finally {
-        conn.end();
+        await conn.end();
     }
 })
 
