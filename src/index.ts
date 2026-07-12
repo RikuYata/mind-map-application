@@ -16,6 +16,7 @@ const frontendDist = path.join(__dirname, "..", "dist-frontend");
 app.use(morgan("dev"));
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 app.use(mindMapRouter);
 app.use(nodeRouter);

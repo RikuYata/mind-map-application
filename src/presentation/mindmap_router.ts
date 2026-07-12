@@ -1,6 +1,7 @@
 import express from "express"
 import { Client } from "pg"
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
+import { error } from "console";
 
 export const mindMapRouter = express.Router();
 
@@ -32,6 +33,8 @@ mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
 mindMapRouter.post("/api/mind-maps", async (req, res) => {
     const { text, nodesId } = req.body;
 
+    console.log(text, nodesId);
+
     const conn = await ConnectToDatabase();
 
     try {
@@ -41,6 +44,23 @@ mindMapRouter.post("/api/mind-maps", async (req, res) => {
         }
 
         return res.status(201).json(result);
+    } catch (error) {
+        return res.status(404).json({ error });
+    } finally {
+        conn.end();
+    }
+})
+
+mindMapRouter.delete("/api/mind-maps/:mindMapsId", async (req, res) => {
+    const { mindMapsId } = req.params;
+    const conn = await ConnectToDatabase();
+    try {
+        const result = await mindmapGateway.delete(conn, mindMapsId);
+        if (!result) {
+            return res.status(404).json({ error: "Mind map not found" });
+        }
+
+        return res.status(204).json(result);
     } catch (error) {
         return res.status(404).json({ error });
     } finally {

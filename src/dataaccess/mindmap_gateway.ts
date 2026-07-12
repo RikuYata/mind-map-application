@@ -1,6 +1,7 @@
 import { Client } from "pg";
 
 import { MindMapRecord } from "./mindmap_record";
+import { NodeRecord } from "./node_record";
 
 export class MindMapGateway {
     async find(conn: Client, mindMapsId: string): Promise<MindMapRecord | undefined> {
@@ -56,6 +57,31 @@ export class MindMapGateway {
         catch (error) {
             return undefined;
         }
+    }
+
+    async delete(conn: Client, mindMapsId: string): Promise<MindMapRecord | undefined> {
+        try {
+            // マインドマップ削除
+            const deleteMindmap = await conn.query(`delete from mind_maps where id = $1 returning *`, [mindMapsId]);
+            if (deleteMindmap.rowCount == 0) {
+                return undefined;
+            }
+
+            const mindMap = deleteMindmap.rows[0];
+            // nodes は FK の ON DELETE CASCADE で自動削除される
+            const nodes: NodeRecord[] = [];
+
+            return new MindMapRecord(
+                mindMap['id'],
+                mindMap['name'],
+                mindMap['created_at'],
+                mindMap['updated_at'],
+                nodes
+            );
+        } catch (error) {
+            return undefined;
+        }
+
     }
 
 }
