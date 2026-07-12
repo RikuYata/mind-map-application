@@ -110,4 +110,25 @@ export class MindMapGateway {
 
     }
 
+    async updateName(conn: Client, mindMapsId: string, name: string): Promise<MindMapRecord | undefined> {
+        try {
+            const updateMindmapName = await conn.query(`update mind_maps set name = $1 where id = $2 returning *`, [name, mindMapsId]);
+            if (updateMindmapName.rowCount == 0) {
+                return undefined;
+            }
+
+            const mindMap = updateMindmapName.rows[0];
+
+            return new MindMapRecord(
+                mindMap['id'],
+                mindMap['name'],
+                mindMap['created_at'],
+                mindMap['updated_at'],
+                []
+            );
+        } catch (error) {
+            return undefined;
+        }
+    }
+
 }

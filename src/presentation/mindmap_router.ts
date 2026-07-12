@@ -86,6 +86,24 @@ mindMapRouter.delete("/api/mind-maps/:mindMapsId", async (req, res) => {
     }
 })
 
+mindMapRouter.patch("/api/mind-maps/:mindMapsId", async (req, res) => {
+    const { mindMapsId } = req.params;
+    const { name } = req.body;
+
+    const conn = await ConnectToDatabase();
+    try {
+        const result = await mindmapGateway.updateName(conn, mindMapsId, name);
+        if (!result) {
+            return res.status(404).json({ error: "Mind map not found" });
+        }
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(404).json({ error });
+    } finally {
+        await conn.end();
+    }
+})
+
 async function ConnectToDatabase() {
     const client = new Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
