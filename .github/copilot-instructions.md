@@ -19,10 +19,24 @@ Goals:
 When in doubt, prioritize these files:
 - docs/openapi.yaml
 - docs/webapi-design.md
+- docs/page-url-and-endpoint-design.md
 - src/index.ts
 - src/presentation/mindmap_router.ts
 - src/presentation/node_router.ts
 - frontend/main.ts
+
+## Non-Negotiable Page URL Contract (MVP)
+- Keep page URLs and API URLs separated:
+  - Page: /, /mind-maps, /mind-maps/:mindMapsId
+  - API: /api/mind-maps (never a browser navigation target)
+- Route / must redirect users to /mind-maps.
+- New mind map flow on list page:
+  - Clicking "新規作成" must execute POST /api/mind-maps.
+  - After success (201 + id), navigate to /mind-maps/:mindMapsId.
+- MVP does not require /mind-maps/new.
+
+Reason:
+- docs/page-url-and-endpoint-design.md defines MVP navigation and URL responsibilities.
 
 ## Non-Negotiable API Contract
 - For GET /api/mind-maps/:mindMapsId, return normalized JSON directly as:
@@ -99,6 +113,9 @@ Before finalizing changes, Copilot should verify:
 - Router changes are registered in src/index.ts when needed.
 - TypeScript build impact is considered for touched backend/frontend files.
 - Changes are scoped to the requested task and avoid unrelated edits.
+- Route behavior keeps / -> /mind-maps guidance.
+- SPA serving/routing includes /mind-maps and /mind-maps/:mindMapsId.
+- "新規作成" flow uses POST /api/mind-maps then client-side transition to edit URL.
 
 ## What to Avoid
 - Changing API payload shape casually.
