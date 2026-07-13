@@ -33,7 +33,13 @@ const sendIndexHtml = (_req: express.Request, res: express.Response) => {
   res.sendFile(path.join(frontendDist, "index.html"));
 };
 
-app.get("/", sendIndexHtml);
+// "/mind-maps"へリダイレクト
+app.get("/", (req: express.Request, res: express.Response) => {
+  return res.redirect(303, "/mind-maps");
+});
+
+app.get("/mind-maps", sendIndexHtml);
+
 app.get("/mind-maps/:mindMapsId", sendIndexHtml);
 
 app.listen(port, () => {
