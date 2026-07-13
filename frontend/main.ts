@@ -1,8 +1,21 @@
 import "./style.css";
 
-const path = window.location.pathname;
+function normalizePathname(pathname: string): string {
+  if (pathname === "/") {
+    return pathname;
+  }
+
+  return pathname.replace(/\/+$/, "");
+}
 
 async function main() {
+  const path = normalizePathname(window.location.pathname);
+
+  if (path === "/") {
+    window.location.replace("/mind-maps");
+    return;
+  }
+
   if (path === "/mind-maps") {
     const { init } = await import("./pages/mind_map_list");
     await init();
