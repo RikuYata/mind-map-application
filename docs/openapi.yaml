@@ -49,15 +49,11 @@ paths:
             schema:
               type: object
               properties:
-                text:
+                name:
                   type: string
-                  description: ルートノードのテキスト（マインドマップ名として使用）
-                nodesId:
-                  type: string
-                  description: フロント(MindElixir)が発行したルートノードID
+                  description: マインドマップ名
               required:
-                - text
-                - nodesId
+                - name
 
       responses:
         201:

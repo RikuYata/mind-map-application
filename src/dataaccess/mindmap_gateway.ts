@@ -1,4 +1,5 @@
 import { Client } from "pg";
+import { randomUUID } from "crypto";
 
 import { MindMapRecord } from "./mindmap_record";
 import { NodeRecord } from "./node_record";
@@ -55,7 +56,7 @@ export class MindMapGateway {
         }
     }
 
-    async create(conn: Client, name: string, rootNodeId: string): Promise<MindMapRecord | undefined> {
+    async create(conn: Client, name: string): Promise<MindMapRecord | undefined> {
         try {
 
             // マインドマップ作成
@@ -66,6 +67,7 @@ export class MindMapGateway {
 
             // ルートノード作成
             const mindMap = createMindmap.rows[0];
+            const rootNodeId = randomUUID();
             const createNode = await conn.query(`insert into nodes (id, mindmap_id, text) values ($1, $2, $3) returning *`, [rootNodeId, mindMap['id'], name]);
             if (createNode.rowCount === 0) {
                 return undefined;

@@ -47,16 +47,17 @@ mindMapRouter.get("/api/mind-maps/:mindMapsId", async (req, res) => {
 
 });
 
-// TODO フロント側ではリクエストボディにルートIDとマインドマップ名を渡す
 mindMapRouter.post("/api/mind-maps", async (req, res) => {
-    const { text, nodesId } = req.body;
+    const { name } = req.body;
 
-    console.log(text, nodesId);
+    if (typeof name !== "string" || name.trim().length === 0) {
+        return res.status(400).json({ error: "name is required" });
+    }
 
     const conn = await ConnectToDatabase();
 
     try {
-        const result = await mindmapGateway.create(conn, text, nodesId);
+        const result = await mindmapGateway.create(conn, name);
         if (!result) {
             return res.status(500).json({ error: "Failed to create mind map" });
         }
