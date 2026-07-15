@@ -5,18 +5,33 @@ type MindMapListItem = {
   updatedAt: string;
 };
 
+type Node = {
+  mindMapsId: string;
+  nodeId: string;
+  text: string;
+  sortOrder: number;
+};
+
+type MindMap = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  nodes: Node[];
+}
+
 export async function init() {
   // TODO: 一覧ページのロジックを実装する
 
   //   GET /api/mind-maps を呼ぶ
-  const response = await fetch(`/api/mind-maps`);
-  if (!response.ok) {
-    throw new Error(`マインドマップ一覧の取得に失敗:${response.status}`);
+  const listResponse = await fetch(`/api/mind-maps`);
+  if (!listResponse.ok) {
+    throw new Error(`マインドマップ一覧の取得に失敗:${listResponse.status}`);
   }
 
 
 
-  const mindMaps: MindMapListItem[] = await response.json();
+  const mindMaps: MindMapListItem[] = await listResponse.json();
   console.log(mindMaps);
 
   // 一覧 DOM を生成して表示
@@ -33,13 +48,20 @@ export async function init() {
   button.textContent = "＋";
   button.addEventListener('click', async (e) => {
     e.preventDefault();
-    // const form = document.getElementById("new-form");
-    if (!input.value) {
+    const name = input.value.trim();
+    if (!name) {
       console.log("マインドマップ名を入力してください");
+      return;
     }
-    else {
-      const response = await CreateMindmap(input.value);
-    }
+
+    const mindMap: MindMap = await createMindMap(name);
+    console.log(mindMap);
+
+    // 作成成功後に /mind-maps/:id へ遷移
+    // location.hrefはブラウザが今開いているURLを示すプロパティ
+    location.href = `/mind-maps/${mindMap.id}`;
+
+
   })
   mountPoint.appendChild(button);
   mountPoint.appendChild(input);
@@ -54,11 +76,9 @@ export async function init() {
 
   mountPoint.append(ul);
 
-  // 新規作成ボタンで POST /api/mind-maps 実行
-  // 作成成功後に /mind-maps/:id へ遷移
 }
 
-async function CreateMindmap(name: string) {
+async function createMindMap(name: string): Promise<MindMap> {
   const response = await fetch("/api/mind-maps", {
     method: "POST",
     headers: {
@@ -75,5 +95,5 @@ async function CreateMindmap(name: string) {
     throw new Error(`マインドマップの作成に失敗: ${response.status}`);
   }
 
-  return response.json();
+  return await response.json();
 }
