@@ -21,7 +21,6 @@ type MindMap = {
 }
 
 export async function init() {
-  // TODO: 一覧ページのロジックを実装する
 
   //   GET /api/mind-maps を呼ぶ
   const listResponse = await fetch(`/api/mind-maps`);
@@ -71,6 +70,10 @@ export async function init() {
   for (const mindMap of mindMaps) {
     const li = document.createElement("li");
     li.textContent = mindMap.name;
+    li.style.cursor = "pointer"; // カーソルをポインターに
+    li.addEventListener("click", () => {
+      location.href = `/mind-maps/${mindMap.id}`;
+    });
     ul.appendChild(li);
   }
 
