@@ -157,22 +157,59 @@ function renderMindMapList(
     const li = document.createElement("li");
     li.className = "mm-list-item";
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "mm-list-card";
-    button.innerHTML = `
-      <span class="mm-list-card__title">${escapeHtml(mindMap.name)}</span>
-      <span class="mm-list-card__meta">更新: ${formatDateTime(mindMap.updatedAt)}</span>
-      <span class="mm-list-card__meta">作成: ${formatDateTime(mindMap.createdAt)}</span>
+    const card = document.createElement("div");
+    card.className = "mm-list-card";
+    card.innerHTML = `
+      <button type="button" class="mm-list-card__main">
+        <span class="mm-list-card__title">${escapeHtml(mindMap.name)}</span>
+        <span class="mm-list-card__meta">更新: ${formatDateTime(mindMap.updatedAt)}</span>
+        <span class="mm-list-card__meta">作成: ${formatDateTime(mindMap.createdAt)}</span>
+      </button>
+      <div class="mm-list-card__actions" aria-label="マインドマップ操作">
+        <button type="button" class="mm-list-card__action" aria-label="マインドマップ名を変更">
+          <span class="mm-list-card__action-icon" aria-hidden="true">${getRenameIconSvg()}</span>
+        </button>
+        <button type="button" class="mm-list-card__action mm-list-card__action--danger" aria-label="マインドマップを削除">
+          <span class="mm-list-card__action-icon" aria-hidden="true">${getDeleteIconSvg()}</span>
+        </button>
+      </div>
     `;
 
-    button.addEventListener("click", () => {
+    const mainButton = card.querySelector(".mm-list-card__main") as HTMLButtonElement | null;
+    if (!mainButton) {
+      throw new Error("一覧カードの描画に失敗");
+    }
+
+    mainButton.addEventListener("click", () => {
       location.href = `/mind-maps/${mindMap.id}`;
     });
 
-    li.appendChild(button);
+    li.appendChild(card);
     listEl.appendChild(li);
   }
+}
+
+function getRenameIconSvg(): string {
+  return `
+    <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3.75 6.25H8.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M3.75 10H13.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M3.75 13.75H10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M13.958 4.792L15.208 3.542C15.898 2.851 17.018 2.851 17.708 3.542C18.399 4.232 18.399 5.351 17.708 6.042L16.458 7.292M13.958 4.792L8.958 9.792C8.719 10.031 8.556 10.336 8.492 10.667L8.125 12.5L9.958 12.133C10.289 12.067 10.594 11.906 10.833 11.667L15.833 6.667M13.958 4.792L15.833 6.667" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `;
+}
+
+function getDeleteIconSvg(): string {
+  return `
+    <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4.167 5.833H15.833" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M7.5 5.833V4.583C7.5 3.893 8.06 3.333 8.75 3.333H11.25C11.94 3.333 12.5 3.893 12.5 4.583V5.833" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M6.667 8.333V14.167C6.667 15.087 7.413 15.833 8.333 15.833H11.667C12.587 15.833 13.333 15.087 13.333 14.167V8.333" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M8.75 8.75V13.333" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M11.25 8.75V13.333" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  `;
 }
 
 function formatDateTime(value: string): string {
