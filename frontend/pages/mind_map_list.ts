@@ -155,13 +155,49 @@ function renderMindMapList(
 
   for (const mindMap of mindMaps) {
     const li = document.createElement("li");
-    li.textContent = mindMap.name;
-    li.style.cursor = "pointer"; // カーソルをポインターに
-    li.addEventListener("click", () => {
+    li.className = "mm-list-item";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mm-list-card";
+    button.innerHTML = `
+      <span class="mm-list-card__title">${escapeHtml(mindMap.name)}</span>
+      <span class="mm-list-card__meta">更新: ${formatDateTime(mindMap.updatedAt)}</span>
+      <span class="mm-list-card__meta">作成: ${formatDateTime(mindMap.createdAt)}</span>
+    `;
+
+    button.addEventListener("click", () => {
       location.href = `/mind-maps/${mindMap.id}`;
     });
+
+    li.appendChild(button);
     listEl.appendChild(li);
   }
+}
+
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("ja-JP", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 async function createMindMap(name: string): Promise<MindMap> {
