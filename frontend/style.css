@@ -47,6 +47,22 @@ body {
   font-size: 12px;
 }
 
+.mm-search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mm-search-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.mm-clear-button {
+  padding: 8px 12px;
+}
+
 .app-shell__link {
   color: #1f2937;
   text-decoration: none;

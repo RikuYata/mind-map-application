@@ -28,16 +28,19 @@ type PageElements = {
   formEl: HTMLFormElement;
   inputEl: HTMLInputElement;
   buttonEl: HTMLElement;
+  searchInputEl: HTMLInputElement;
+  clearButtonEl: HTMLButtonElement;
 };
 
 export async function init() {
   renderShell();
 
-  const { listEl, emptyEl, inputEl, buttonEl } = getRequiredElements();
+  const { listEl, emptyEl, inputEl, buttonEl, searchInputEl, clearButtonEl } = getRequiredElements();
   const mindMaps = await fetchMindMapList();
+  const sortedMindMaps = sortMindMapsByName(mindMaps);
 
   bindCreateMindMapHandler(inputEl, buttonEl);
-  renderMindMapList(listEl, emptyEl, mindMaps);
+  bindSearchHandler(listEl, emptyEl, searchInputEl, clearButtonEl, sortedMindMaps);
 }
 
 function getRequiredElements(): PageElements {
@@ -46,8 +49,10 @@ function getRequiredElements(): PageElements {
   const formEl = document.getElementById("create-form") as HTMLFormElement | null;
   const inputEl = document.getElementById("new-name") as HTMLInputElement | null;
   const buttonEl = document.getElementById("mm-create-button");
+  const searchInputEl = document.getElementById("list-search") as HTMLInputElement | null;
+  const clearButtonEl = document.getElementById("list-search-clear") as HTMLButtonElement | null;
 
-  if (!listEl || !emptyEl || !formEl || !inputEl || !buttonEl) {
+  if (!listEl || !emptyEl || !formEl || !inputEl || !buttonEl || !searchInputEl || !clearButtonEl) {
     throw new Error("一覧画面の要素取得に失敗");
   }
 
@@ -57,7 +62,52 @@ function getRequiredElements(): PageElements {
     formEl,
     inputEl,
     buttonEl,
+    searchInputEl,
+    clearButtonEl,
   };
+}
+
+function sortMindMapsByName(mindMaps: MindMapListItem[]): MindMapListItem[] {
+  return [...mindMaps].sort((a, b) => a.name.localeCompare(b.name, "ja"));
+}
+
+function filterMindMaps(mindMaps: MindMapListItem[], query: string): MindMapListItem[] {
+  const keyword = query.trim().toLocaleLowerCase();
+  if (!keyword) {
+    return mindMaps;
+  }
+
+  return mindMaps.filter((mindMap) => mindMap.name.toLocaleLowerCase().includes(keyword));
+}
+
+function bindSearchHandler(
+  listEl: HTMLUListElement,
+  emptyEl: HTMLParagraphElement,
+  searchInputEl: HTMLInputElement,
+  clearButtonEl: HTMLButtonElement,
+  mindMaps: MindMapListItem[],
+): void {
+  const renderFilteredList = () => {
+    const query = searchInputEl.value;
+    const filteredMindMaps = filterMindMaps(mindMaps, query);
+    const hasQuery = query.trim().length > 0;
+
+    clearButtonEl.hidden = !hasQuery;
+    emptyEl.textContent = hasQuery
+      ? "該当するマインドマップはありません"
+      : "マインドマップがありません";
+
+    renderMindMapList(listEl, emptyEl, filteredMindMaps);
+  };
+
+  searchInputEl.addEventListener("input", renderFilteredList);
+  clearButtonEl.addEventListener("click", () => {
+    searchInputEl.value = "";
+    searchInputEl.focus();
+    renderFilteredList();
+  });
+
+  renderFilteredList();
 }
 
 async function fetchMindMapList(): Promise<MindMapListItem[]> {
@@ -145,6 +195,10 @@ function renderShell(): HTMLElement {
       <input id="new-name" type="text" placeholder="新しいマインドマップ名" />
       <button id="mm-create-button" type="submit">新規作成</button>
     </form>
+        <div class="mm-search-row">
+      <input id="list-search" type="search" placeholder="マインドマップを検索" aria-label="マインドマップ検索" />
+      <button id="list-search-clear" class="mm-clear-button" type="button" hidden>クリア</button>
+    </div>
     <p id="empty-message" class="mm-empty" hidden>マインドマップがありません</p>
     <ul id="mindmap-list" class="mm-list"></ul>
   `;
