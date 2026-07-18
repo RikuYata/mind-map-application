@@ -1,3 +1,5 @@
+import { renderAppShell } from "./app_shell";
+
 type MindMapListItem = {
   id: string;
   name: string;
@@ -18,36 +20,59 @@ type MindMap = {
   createdAt: string;
   updatedAt: string;
   nodes: Node[];
-}
+};
+
+type PageElements = {
+  listEl: HTMLUListElement;
+  emptyEl: HTMLParagraphElement;
+  formEl: HTMLFormElement;
+  inputEl: HTMLInputElement;
+  buttonEl: HTMLElement;
+};
 
 export async function init() {
   renderShell();
 
+  const { listEl, emptyEl, inputEl, buttonEl } = getRequiredElements();
+  const mindMaps = await fetchMindMapList();
+
+  bindCreateMindMapHandler(inputEl, buttonEl);
+  renderMindMapList(listEl, emptyEl, mindMaps);
+}
+
+function getRequiredElements(): PageElements {
   const listEl = document.getElementById("mindmap-list") as HTMLUListElement | null;
   const emptyEl = document.getElementById("empty-message") as HTMLParagraphElement | null;
   const formEl = document.getElementById("create-form") as HTMLFormElement | null;
   const inputEl = document.getElementById("new-name") as HTMLInputElement | null;
-  const button = document.getElementById("mm-create-button");
+  const buttonEl = document.getElementById("mm-create-button");
 
-  if (!listEl || !emptyEl || !formEl || !inputEl || !button) {
+  if (!listEl || !emptyEl || !formEl || !inputEl || !buttonEl) {
     throw new Error("一覧画面の要素取得に失敗");
   }
+
+  return {
+    listEl,
+    emptyEl,
+    formEl,
+    inputEl,
+    buttonEl,
+  };
+}
+
+async function fetchMindMapList(): Promise<MindMapListItem[]> {
   //   GET /api/mind-maps を呼ぶ
   const listResponse = await fetch(`/api/mind-maps`);
   if (!listResponse.ok) {
     throw new Error(`マインドマップ一覧の取得に失敗:${listResponse.status}`);
   }
 
-  const mindMaps: MindMapListItem[] = await listResponse.json();
+  return await listResponse.json();
+}
 
-  // 一覧 DOM を生成して表示
-  const mountPoint = document.getElementById("map");
-  if (!mountPoint) {
-    throw new Error("一覧の描画先 #map が見つかりません");
-  }
-
+function bindCreateMindMapHandler(inputEl: HTMLInputElement, buttonEl: HTMLElement): void {
   // 新規作成ボタン
-  button.addEventListener('click', async (e) => {
+  buttonEl.addEventListener("click", async (e) => {
     e.preventDefault();
     const name = inputEl.value.trim();
     if (!name) {
@@ -55,18 +80,29 @@ export async function init() {
       return;
     }
 
-    const mindMap: MindMap = await createMindMap(name);
+    const mindMap = await createMindMap(name);
     console.log(mindMap);
 
     // 作成成功後に /mind-maps/:id へ遷移
     // location.hrefはブラウザが今開いているURLを示すプロパティ
     location.href = `/mind-maps/${mindMap.id}`;
+  });
+}
 
+function renderMindMapList(
+  listEl: HTMLUListElement,
+  emptyEl: HTMLParagraphElement,
+  mindMaps: MindMapListItem[],
+): void {
+  listEl.innerHTML = "";
 
-  })
+  if (mindMaps.length === 0) {
+    emptyEl.hidden = false;
+    return;
+  }
 
+  emptyEl.hidden = true;
 
-  const ul = document.createElement("ul");
   for (const mindMap of mindMaps) {
     const li = document.createElement("li");
     li.textContent = mindMap.name;
@@ -74,11 +110,8 @@ export async function init() {
     li.addEventListener("click", () => {
       location.href = `/mind-maps/${mindMap.id}`;
     });
-    ul.appendChild(li);
+    listEl.appendChild(li);
   }
-
-  mountPoint.append(ul);
-
 }
 
 async function createMindMap(name: string): Promise<MindMap> {
@@ -87,11 +120,9 @@ async function createMindMap(name: string): Promise<MindMap> {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(
-      {
-        name: name
-      }
-    )
+    body: JSON.stringify({
+      name,
+    }),
   });
 
   if (!response.ok) {
@@ -102,13 +133,22 @@ async function createMindMap(name: string): Promise<MindMap> {
 }
 
 function renderShell(): HTMLElement {
-  const mountPoint = document.getElementById("map");
-  if (!mountPoint) throw new Error("#map が見つかりません");
+  const main = renderAppShell({
+    title: "マインドマップ一覧",
+    description: "新規作成または既存マップを選択してください",
+  });
 
-  const tpl = document.getElementById("mind-map-list-shell") as HTMLTemplateElement | null;
-  if (!tpl) throw new Error("テンプレートが見つかりません");
+  const section = document.createElement("section");
+  section.className = "mm-list-section";
+  section.innerHTML = `
+    <form id="create-form" class="mm-create-form">
+      <input id="new-name" type="text" placeholder="新しいマインドマップ名" />
+      <button id="mm-create-button" type="submit">新規作成</button>
+    </form>
+    <p id="empty-message" class="mm-empty" hidden>マインドマップがありません</p>
+    <ul id="mindmap-list" class="mm-list"></ul>
+  `;
 
-  mountPoint.innerHTML = "";
-  mountPoint.appendChild(tpl.content.cloneNode(true));
-  return mountPoint;
+  main.appendChild(section);
+  return main;
 }

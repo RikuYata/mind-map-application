@@ -1,5 +1,6 @@
 import MindElixir from "mind-elixir";
 import "mind-elixir/style.css";
+import { renderAppShell } from "./app_shell";
 
 type ApiNode = {
   id: string;
@@ -13,16 +14,6 @@ type MindMapResponse = {
   name: string;
   nodes: ApiNode[];
 };
-
-const mind = new MindElixir({
-  el: "#map",
-  direction: MindElixir.LEFT,
-  draggable: true,
-  contextMenu: true,
-  toolBar: true,
-  nodeMenu: true,
-  keypress: true,
-});
 
 function getMindMapIdFromUrl(): string | null {
   const match = window.location.pathname.match(/^\/mind-maps\/([^/]+)$/);
@@ -165,7 +156,7 @@ async function EditNodeText(
   return response.json();
 }
 
-function setupOperationListener(mindMapId: string) {
+function setupOperationListener(mind: MindElixir, mindMapId: string) {
   mind.bus.addListener("operation", async (operation) => {
     if (operation.name === "addChild") {
       const id = operation.obj.id;
@@ -200,6 +191,26 @@ export async function init() {
     return;
   }
 
+  const main = renderAppShell({
+    title: "マインドマップ編集",
+    rightActionHtml: '<a class="app-shell__link" href="/mind-maps">一覧へ戻る</a>',
+  });
+
+  const editor = document.createElement("div");
+  editor.id = "mind-editor";
+  editor.className = "mind-editor";
+  main.appendChild(editor);
+
+  const mind = new MindElixir({
+    el: "#mind-editor",
+    direction: MindElixir.LEFT,
+    draggable: true,
+    contextMenu: true,
+    toolBar: true,
+    nodeMenu: true,
+    keypress: true,
+  });
+
   const data = await loadMindMap(mindMapId);
   const nodes = Array.isArray(data.nodes) ? data.nodes : [];
   if (!Array.isArray(data.nodes)) {
@@ -207,5 +218,5 @@ export async function init() {
   }
 
   mind.init(buildMindElixirData(nodes));
-  setupOperationListener(mindMapId);
+  setupOperationListener(mind, mindMapId);
 }
