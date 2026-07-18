@@ -9,6 +9,23 @@
 
 <body>
   <div id="map"></div>
+  <template id="mind-map-list-shell">
+    <main class="mm-list-page">
+      <header class="mm-list-header">
+        <h1>マインドマップ一覧</h1>
+        <form id="create-form" class="mm-create-form">
+          <input id="new-name" type="text" placeholder="新しいマインドマップ名">
+          <button id="mm-create-button" type="submit">
+            新規作成
+          </button>
+        </form>
+      </header>
+      <section class="mm-list-section">
+        <p id="empty-message" class="mm-empty" hidden>マインドマップがありません</p>
+        <ul id="mindmap-list" class="mm-list"></ul>
+      </section>
+    </main>
+  </template>
   <script type="module" src="/main.ts"></script>
 </body>
 

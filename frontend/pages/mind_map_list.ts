@@ -21,17 +21,24 @@ type MindMap = {
 }
 
 export async function init() {
+  renderShell();
 
+  const listEl = document.getElementById("mindmap-list") as HTMLUListElement | null;
+  const emptyEl = document.getElementById("empty-message") as HTMLParagraphElement | null;
+  const formEl = document.getElementById("create-form") as HTMLFormElement | null;
+  const inputEl = document.getElementById("new-name") as HTMLInputElement | null;
+  const button = document.getElementById("mm-create-button");
+
+  if (!listEl || !emptyEl || !formEl || !inputEl || !button) {
+    throw new Error("一覧画面の要素取得に失敗");
+  }
   //   GET /api/mind-maps を呼ぶ
   const listResponse = await fetch(`/api/mind-maps`);
   if (!listResponse.ok) {
     throw new Error(`マインドマップ一覧の取得に失敗:${listResponse.status}`);
   }
 
-
-
   const mindMaps: MindMapListItem[] = await listResponse.json();
-  console.log(mindMaps);
 
   // 一覧 DOM を生成して表示
   const mountPoint = document.getElementById("map");
@@ -40,14 +47,9 @@ export async function init() {
   }
 
   // 新規作成ボタン
-  const input = document.createElement("input");
-  input.type = "text";
-  input.id = "new-form";
-  const button = document.createElement("button");
-  button.textContent = "＋";
   button.addEventListener('click', async (e) => {
     e.preventDefault();
-    const name = input.value.trim();
+    const name = inputEl.value.trim();
     if (!name) {
       console.log("マインドマップ名を入力してください");
       return;
@@ -62,8 +64,6 @@ export async function init() {
 
 
   })
-  mountPoint.appendChild(button);
-  mountPoint.appendChild(input);
 
 
   const ul = document.createElement("ul");
@@ -99,4 +99,16 @@ async function createMindMap(name: string): Promise<MindMap> {
   }
 
   return await response.json();
+}
+
+function renderShell(): HTMLElement {
+  const mountPoint = document.getElementById("map");
+  if (!mountPoint) throw new Error("#map が見つかりません");
+
+  const tpl = document.getElementById("mind-map-list-shell") as HTMLTemplateElement | null;
+  if (!tpl) throw new Error("テンプレートが見つかりません");
+
+  mountPoint.innerHTML = "";
+  mountPoint.appendChild(tpl.content.cloneNode(true));
+  return mountPoint;
 }
