@@ -183,7 +183,7 @@ body {
   flex-shrink: 0;
 }
 
-.mm-list-card__action-icon svg {
+.mm-list-card__action-icon img {
   width: 16px;
   height: 16px;
   display: block;
