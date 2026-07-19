@@ -12,6 +12,19 @@ nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
     const { mindMapsId } = req.params;
     const { id, parent_id, text, sort_order } = req.body;
 
+    if (typeof id !== "string" || id.trim().length === 0) {
+        return res.status(400).json({ error: "id is required" });
+    }
+    if (typeof parent_id !== "string" || parent_id.trim().length === 0) {
+        return res.status(400).json({ error: "parent_id is required" });
+    }
+    if (typeof text !== "string") {
+        return res.status(400).json({ error: "text is required" });
+    }
+    if (typeof sort_order !== "number" || !Number.isInteger(sort_order)) {
+        return res.status(400).json({ error: "sort_order must be an integer" });
+    }
+
     const conn = await ConnectToDatabase();
     try {
         const addNodes = await nodeGateWay.insert(conn, mindMapsId, id, text, parent_id, sort_order);
@@ -29,6 +42,10 @@ nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
 nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
     const { mindMapsId, nodesId } = req.params;
     const { text } = req.body;
+
+    if (typeof text !== "string") {
+        return res.status(400).json({ error: "text is required" });
+    }
 
     const conn = await ConnectToDatabase();
     try {
