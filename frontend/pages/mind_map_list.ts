@@ -38,11 +38,12 @@ export async function init() {
   renderShell();
 
   const { listEl, emptyEl, inputEl, buttonEl, searchInputEl, clearButtonEl } = getRequiredElements();
-  const mindMaps = await fetchMindMapList();
-  const sortedMindMaps = sortMindMapsByName(mindMaps);
+  const mindMapState = {
+    items: sortMindMapsByName(await fetchMindMapList()),
+  };
 
   bindCreateMindMapHandler(inputEl, buttonEl);
-  bindSearchHandler(listEl, emptyEl, searchInputEl, clearButtonEl, sortedMindMaps);
+  bindSearchHandler(listEl, emptyEl, searchInputEl, clearButtonEl, mindMapState);
 }
 
 function getRequiredElements(): PageElements {
@@ -87,11 +88,11 @@ function bindSearchHandler(
   emptyEl: HTMLParagraphElement,
   searchInputEl: HTMLInputElement,
   clearButtonEl: HTMLButtonElement,
-  mindMaps: MindMapListItem[],
+  mindMapState: { items: MindMapListItem[] },
 ): void {
   const renderFilteredList = () => {
     const query = searchInputEl.value;
-    const filteredMindMaps = filterMindMaps(mindMaps, query);
+    const filteredMindMaps = filterMindMaps(mindMapState.items, query);
     const hasQuery = query.trim().length > 0;
 
     clearButtonEl.hidden = !hasQuery;
@@ -99,7 +100,11 @@ function bindSearchHandler(
       ? "該当するマインドマップはありません"
       : "マインドマップがありません";
 
-    renderMindMapList(listEl, emptyEl, filteredMindMaps);
+    renderMindMapList(listEl, emptyEl, filteredMindMaps, async (mindMapId) => {
+      await deleteMindMap(mindMapId);
+      mindMapState.items = mindMapState.items.filter((mindMap) => mindMap.id !== mindMapId);
+      renderFilteredList();
+    });
   };
 
   searchInputEl.addEventListener("input", renderFilteredList);
@@ -145,6 +150,7 @@ function renderMindMapList(
   listEl: HTMLUListElement,
   emptyEl: HTMLParagraphElement,
   mindMaps: MindMapListItem[],
+  onDelete: (mindMapId: string) => Promise<void>,
 ): void {
   listEl.innerHTML = "";
 
@@ -189,6 +195,17 @@ function renderMindMapList(
     mainButton.addEventListener("click", () => {
       location.href = `/mind-maps/${mindMap.id}`;
     });
+
+    // 削除ボタンのイベント
+    const deleteButton = card.querySelector(".mm-list-card__action--danger") as HTMLButtonElement | null;
+    if (!deleteButton) {
+      throw new Error("削除ボタンの取得に失敗");
+    }
+    deleteButton.addEventListener("click", async () => {
+      await onDelete(mindMap.id);
+    });
+
+    // 名前編集ボタンのイベント
 
     li.appendChild(card);
     listEl.appendChild(li);
@@ -236,6 +253,19 @@ async function createMindMap(name: string): Promise<MindMap> {
   }
 
   return await response.json();
+}
+
+async function deleteMindMap(mindMapsId: string): Promise<void> {
+  const response = await fetch(`/api/mind-maps/${mindMapsId}`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`マインドマップの作成に失敗: ${response.status}`);
+  }
 }
 
 function renderShell(): HTMLElement {
