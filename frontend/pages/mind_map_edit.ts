@@ -169,6 +169,11 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
     }
 
     if (operation.name === "removeNodes") {
+      // 複数ノード選択削除は無効化: UIを元に戻してAPIは呼ばない
+      if (operation.objs.length > 1) {
+        mind.undo();
+        return;
+      }
       const nodeId = operation.objs[0]?.id;
       //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
       await RemoveNode(mindMapId, nodeId);
