@@ -10,11 +10,8 @@ const nodeGateWay: NodeGateway = new NodeGateway();
 
 nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
     const { mindMapsId } = req.params;
-    const { id, parent_id, text, sort_order } = req.body;
+    const { parent_id, text, sort_order } = req.body;
 
-    if (typeof id !== "string" || id.trim().length === 0) {
-        return res.status(400).json({ error: "id is required" });
-    }
     if (typeof parent_id !== "string" || parent_id.trim().length === 0) {
         return res.status(400).json({ error: "parent_id is required" });
     }
@@ -27,7 +24,7 @@ nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
 
     const conn = await ConnectToDatabase();
     try {
-        const addNodes = await nodeGateWay.insert(conn, mindMapsId, id, text, parent_id, sort_order);
+        const addNodes = await nodeGateWay.insert(conn, mindMapsId, text, parent_id, sort_order);
 
         if (!addNodes) {
             return res.status(404).json({ error: "Mind map not found" });

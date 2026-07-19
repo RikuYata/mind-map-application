@@ -90,7 +90,6 @@ async function loadMindMap(mindMapId: string): Promise<MindMapResponse> {
 
 async function AddNode(
   mindMapId: string,
-  id: string,
   parentId: string | undefined,
   text: string,
   sortOrder: number | undefined,
@@ -101,10 +100,9 @@ async function AddNode(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      id,
       parent_id: parentId,
       text,
-      sort_order: sortOrder,
+      sort_order: sortOrder ?? 0,
     }),
   });
 
@@ -164,8 +162,17 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
       const text = operation.obj.topic;
       const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
 
-      //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
-      await AddNode(mindMapId, id, parentId, text, sortOrder);
+      // サーバー側でノードIDを採番する。フロントとサーバーの処理を不可分にするため。
+      try {
+        const node = await AddNode(mindMapId, parentId, text, sortOrder);
+        operation.obj.id = node.id;
+      }
+      catch (error) {
+        mind.undo();
+        // エラー表示
+        alert("ノードの追加に失敗しました。");
+      }
+
     }
 
     if (operation.name === "removeNodes") {

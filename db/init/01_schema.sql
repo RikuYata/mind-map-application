@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS mind_maps (
 
 -- ノード（親子関係は parent_id + sort_order で表現する）
 CREATE TABLE IF NOT EXISTS nodes (
-  id         TEXT PRIMARY KEY,
+  id         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   mindmap_id TEXT NOT NULL REFERENCES mind_maps(id) ON DELETE CASCADE,
   text       TEXT NOT NULL DEFAULT '',
   parent_id  TEXT REFERENCES nodes(id) ON DELETE CASCADE,

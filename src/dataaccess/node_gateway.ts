@@ -2,7 +2,7 @@ import { Client } from "pg";
 
 import { NodeRecord } from "./node_record";
 export class NodeGateway {
-    async insert(conn: Client, mindMapsId: string, nodeId: string, text: string, parentId: string, sortOrder: number): Promise<NodeRecord | undefined> {
+    async insert(conn: Client, mindMapsId: string, text: string, parentId: string, sortOrder: number): Promise<NodeRecord | undefined> {
         try {
 
             const mindMapRes = await conn.query(`select * from mind_maps where id = $1`, [mindMapsId]);
@@ -18,12 +18,8 @@ export class NodeGateway {
             //   return res.status(404).json({ error: `The node whose parent_id is ${parent_id} is not found ` });
             // }
 
-            // PEND ノード追加時クライアント側のIDをサーバー側で生成したものに反映させていないため不整合が起きる。
-            // // ノード追加（ID はサーバー側で採番）
-            // const nodeId = randomUUID()
-            // addNodes = await conn.query(`insert into nodes (id, mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4, $5)`, [id, mindMapsId, text, parent_id, sort_order]);
-
-            const addNodes = await conn.query(`insert into nodes (id, mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4, $5) RETURNING *`, [nodeId, mindMapsId, text, parentId, sortOrder]);
+            // idはDB側で自動生成
+            const addNodes = await conn.query(`insert into nodes (mindmap_id, text , parent_id , sort_order) values ($1, $2, $3, $4) RETURNING *`, [mindMapsId, text, parentId, sortOrder]);
             const record = addNodes.rows[0];
             return new NodeRecord(
                 record['id'],
