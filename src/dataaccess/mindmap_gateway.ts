@@ -34,7 +34,7 @@ export class MindMapGateway {
         try {
             const mindMapsRes = await conn.query(`select * from mind_maps`);
             if (mindMapsRes.rowCount === 0) {
-                return undefined;
+                return [];
             }
 
             // 一覧取得ではノードは不要、データを軽くするために空のノードを返す
