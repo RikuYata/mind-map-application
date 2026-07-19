@@ -104,6 +104,21 @@ function bindSearchHandler(
       await deleteMindMap(mindMapId);
       mindMapState.items = mindMapState.items.filter((mindMap) => mindMap.id !== mindMapId);
       renderFilteredList();
+    }, async (mindMapId, name) => {
+      await renameMindMap(mindMapId, name);
+      mindMapState.items = sortMindMapsByName(
+        mindMapState.items.map((mindMap) => {
+          if (mindMap.id !== mindMapId) {
+            return mindMap;
+          }
+
+          return {
+            ...mindMap,
+            name,
+          };
+        }),
+      );
+      renderFilteredList();
     });
   };
 
@@ -151,6 +166,7 @@ function renderMindMapList(
   emptyEl: HTMLParagraphElement,
   mindMaps: MindMapListItem[],
   onDelete: (mindMapId: string) => Promise<void>,
+  onRename: (mindMapId: string, name: string) => Promise<void>,
 ): void {
   listEl.innerHTML = "";
 
@@ -206,6 +222,27 @@ function renderMindMapList(
     });
 
     // 名前編集ボタンのイベント
+    const renameButton = card.querySelector(
+      '.mm-list-card__action[aria-label="マインドマップ名を変更"]',
+    ) as HTMLButtonElement | null;
+
+    if (!renameButton) {
+      throw new Error("リネームボタンの取得に失敗");
+    }
+
+    renameButton.addEventListener("click", () => {
+      const renamed = window.prompt("新しいマインドマップ名を入力してください", mindMap.name);
+      if (renamed === null) {
+        return;
+      }
+
+      const name = renamed.trim();
+      if (!name || name === mindMap.name) {
+        return;
+      }
+
+      void onRename(mindMap.id, name);
+    });
 
     li.appendChild(card);
     listEl.appendChild(li);
@@ -265,6 +302,22 @@ async function deleteMindMap(mindMapsId: string): Promise<void> {
 
   if (!response.ok) {
     throw new Error(`マインドマップの作成に失敗: ${response.status}`);
+  }
+}
+
+async function renameMindMap(mindMapsId: string, name: string): Promise<void> {
+  const response = await fetch(`/api/mind-maps/${mindMapsId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      name,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`マインドマップ名の変更に失敗: ${response.status}`);
   }
 }
 
