@@ -47,7 +47,6 @@ app.listen(port, () => {
 });
 
 function ErrorHandler(err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) {
-  console.log('Unexpected error occurred', err);
   res.status(500).send({
     message: 'Unexpected error occured'
   });

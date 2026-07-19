@@ -148,12 +148,10 @@ function bindCreateMindMapHandler(inputEl: HTMLInputElement, buttonEl: HTMLEleme
     e.preventDefault();
     const name = inputEl.value.trim();
     if (!name) {
-      console.log("マインドマップ名を入力してください");
       return;
     }
 
     const mindMap = await createMindMap(name);
-    console.log(mindMap);
 
     // 作成成功後に /mind-maps/:id へ遷移
     // location.hrefはブラウザが今開いているURLを示すプロパティ
