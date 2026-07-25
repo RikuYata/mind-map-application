@@ -54,7 +54,7 @@ nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) =
         return res.status(200).json(editText);
 
     } catch (error) {
-
+        return res.status(500).json({ error: "Internal server error" });
     } finally {
         await conn.end();
     }

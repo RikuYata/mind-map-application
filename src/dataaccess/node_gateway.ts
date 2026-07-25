@@ -29,7 +29,7 @@ export class NodeGateway {
                 record['sort_order']
             );
         } catch (error) {
-            return undefined;
+            throw new Error(`Failed to insert node: ${error}`);
         }
     }
 
@@ -54,7 +54,7 @@ export class NodeGateway {
                 record['sort_order']
             );
         } catch (error) {
-            return undefined;
+            throw new Error(`Failed to edit node: ${error}`);
         }
     }
 
@@ -80,7 +80,7 @@ export class NodeGateway {
             );
 
         } catch (error) {
-            return undefined;
+            throw new Error(`Failed to delete node: ${error}`);
         }
     }
 }

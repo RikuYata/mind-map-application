@@ -170,9 +170,6 @@ paths:
             schema:
               type: object
               properties:
-                id:
-                  type: string
-                  description: フロント(MindElixir)が発行したノードID
                 parent_id:
                   type: string
                   description: 親ノードのID
@@ -184,13 +181,34 @@ paths:
                   type: integer
                   description: 兄弟ノード内の並び順
               required:
-                - id
                 - parent_id
                 - text
                 - sort_order
       responses:
         201:
           description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: サーバー側で採番されたノードID
+                  mindmap_id:
+                    type: string
+                  text:
+                    type: string
+                  parent_id:
+                    type: string
+                    nullable: true
+                  sort_order:
+                    type: integer
+                required:
+                  - id
+                  - mindmap_id
+                  - text
+                  - sort_order
 
   /api/mind-maps/{mindMapsId}/nodes/{nodesId}:
     patch:
