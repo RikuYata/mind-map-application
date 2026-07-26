@@ -7,6 +7,10 @@
   - `0001-node-id-and-delete-policy.md`
 - 0002: ノードAPIの入力バリデーションとHTTPステータス
   - `0002-node-endpoint-validation-and-status-code.md`
+- 0003: sort_order の許容範囲と再採番方針
+  - `0003-sort-order-range-and-resequencing-policy.md`
+- 0004: ノードID同期と DELETE 204 応答の扱い
+  - `0004-node-id-sync-race-and-delete-204-handling.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。

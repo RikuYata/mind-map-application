@@ -103,6 +103,8 @@ paths:
                           nullable: true
                         sort_order:
                           type: integer
+                          minimum: 0
+                          maximum: 2147483647
                       required:
                         - id
                         - text
@@ -179,6 +181,8 @@ paths:
                   description: ノードのテキスト
                 sort_order:
                   type: integer
+                  minimum: 0
+                  maximum: 2147483647
                   description: 兄弟ノード内の並び順
               required:
                 - parent_id
@@ -204,6 +208,8 @@ paths:
                     nullable: true
                   sort_order:
                     type: integer
+                    minimum: 0
+                    maximum: 2147483647
                 required:
                   - id
                   - mindmap_id
