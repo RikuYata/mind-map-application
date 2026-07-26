@@ -1,11 +1,12 @@
 import express from "express";
-import { Client } from 'pg'
 
 import { NodeGateway } from "../dataaccess/node_gateway";
+import { ConnectToDatabase } from "../dataaccess/connection";
 
 export const nodeRouter = express.Router();
 
 const nodeGateWay: NodeGateway = new NodeGateway();
+const maxSortOrder = 2147483647;
 
 
 nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
@@ -18,8 +19,8 @@ nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
     if (typeof text !== "string") {
         return res.status(400).json({ error: "text is required" });
     }
-    if (typeof sort_order !== "number" || !Number.isInteger(sort_order)) {
-        return res.status(400).json({ error: "sort_order must be an integer" });
+    if (typeof sort_order !== "number" || !Number.isSafeInteger(sort_order) || sort_order < 0 || sort_order > maxSortOrder) {
+        return res.status(400).json({ error: "sort_order must be an integer between 0 and 2147483647" });
     }
 
     const conn = await ConnectToDatabase();
@@ -73,14 +74,8 @@ nodeRouter.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) 
 
         return res.status(204).end();
     } catch (error) {
-        return res.status(404).json({ error });
+        return res.status(500).json({ error: "Internal server error" });
     } finally {
         await conn.end();
     }
 })
-
-async function ConnectToDatabase() {
-    const client = new Client({ connectionString: process.env.DATABASE_URL });
-    await client.connect();
-    return client;
-}

@@ -1,7 +1,7 @@
 import express from "express"
-import { Client } from "pg"
+
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
-import { error } from "console";
+import { ConnectToDatabase } from "../dataaccess/connection";
 
 export const mindMapRouter = express.Router();
 
@@ -104,9 +104,3 @@ mindMapRouter.patch("/api/mind-maps/:mindMapsId", async (req, res) => {
         await conn.end();
     }
 })
-
-async function ConnectToDatabase() {
-    const client = new Client({ connectionString: process.env.DATABASE_URL });
-    await client.connect();
-    return client;
-}
