@@ -1,5 +1,6 @@
 import deleteDangerIconUrl from "../assets/icon-delete-danger.svg";
 import renameIconUrl from "../assets/icon-rename.svg";
+import { showErrorToast, showSuccessToast } from "../toast";
 import { renderAppShell } from "./app_shell";
 
 type MindMapListItem = {
@@ -151,11 +152,16 @@ function bindCreateMindMapHandler(inputEl: HTMLInputElement, buttonEl: HTMLEleme
       return;
     }
 
-    const mindMap = await createMindMap(name);
+    try {
+      const mindMap = await createMindMap(name);
 
-    // 作成成功後に /mind-maps/:id へ遷移
-    // location.hrefはブラウザが今開いているURLを示すプロパティ
-    location.href = `/mind-maps/${mindMap.id}`;
+      // 作成成功後に /mind-maps/:id へ遷移
+      // location.hrefはブラウザが今開いているURLを示すプロパティ
+      location.href = `/mind-maps/${mindMap.id}`;
+    }
+    catch (error) {
+      showErrorToast("マインドマップの作成に失敗しました。もう一度お試しください。");
+    }
   });
 }
 

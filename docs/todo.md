@@ -16,10 +16,10 @@ Last updated: 2026-07-25
 ## Medium Priority
 - [x] DB接続処理の共通化
   - `ConnectToDatabase` の重複を解消して共通モジュール化。
-- [ ] バリデーション強化
+- [x] バリデーション強化
   - `text` は空文字も許容する。
   - [x] `sort_order` の許容範囲や再採番方針を定義する。（ADR 0003）
-- [ ] APIエラーのフロント通知改善
+- [x] APIエラーのフロント通知改善
   - `alert` 依存を減らし、画面内通知へ変更。
 
 ## Low Priority

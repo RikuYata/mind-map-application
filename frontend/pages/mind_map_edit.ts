@@ -1,5 +1,7 @@
 import MindElixir from "mind-elixir";
 import "mind-elixir/style.css";
+import { createNodeIdResolver, resolveAddChildSortOrder, resolveParentNodeId } from "../node_id_sync";
+import { showErrorToast, showSuccessToast } from "../toast";
 import { renderAppShell } from "./app_shell";
 
 type ApiNode = {
@@ -13,6 +15,14 @@ type MindMapResponse = {
   id: string;
   name: string;
   nodes: ApiNode[];
+};
+
+type AddNodeResponse = {
+  id: string;
+  mindmap_id: string;
+  text: string;
+  parent_id: string | null;
+  sort_order: number;
 };
 
 function getMindMapIdFromUrl(): string | null {
@@ -93,30 +103,37 @@ async function AddNode(
   parentId: string | undefined,
   text: string,
   sortOrder: number | undefined,
-) {
+): Promise<AddNodeResponse> {
+  const payload = {
+    parent_id: parentId,
+    text,
+    sort_order: sortOrder ?? 0,
+  };
+
+  console.debug("AddNode request", { mindMapId, payload });
+
   const response = await fetch(`/api/mind-maps/${mindMapId}/nodes`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      parent_id: parentId,
-      text,
-      sort_order: sortOrder ?? 0,
-    }),
+    body: JSON.stringify(payload),
   });
+
+  const responseText = await response.text();
+  console.debug("AddNode response", { status: response.status, body: responseText });
 
   if (!response.ok) {
     throw new Error(`ノード追加に失敗: ${response.status}`);
   }
 
-  return response.json();
+  return JSON.parse(responseText) as AddNodeResponse;
 }
 
 async function RemoveNode(
   mindMapId: string,
   nodeId: string
-) {
+): Promise<void> {
   const response = await fetch(`/api/mind-maps/${mindMapId}/nodes/${nodeId}`, {
     method: "DELETE",
     headers: {
@@ -127,8 +144,6 @@ async function RemoveNode(
   if (!response.ok) {
     throw new Error(`ノード削除に失敗: ${response.status}`);
   }
-
-  return response.json();
 }
 
 async function EditNodeText(
@@ -154,23 +169,97 @@ async function EditNodeText(
   return response.json();
 }
 
+function findParentNode(node: { id?: string | number; parent?: unknown } | undefined, rootNode: unknown): { id?: string | number; children?: unknown[] } | undefined {
+  if (!node || !rootNode || typeof rootNode !== "object") {
+    return undefined;
+  }
+
+  const visit = (current: unknown, parentCandidate?: { id?: string | number; children?: unknown[] }): { id?: string | number; children?: unknown[] } | undefined => {
+    if (!current || typeof current !== "object") {
+      return undefined;
+    }
+
+    const currentNode = current as { id?: string | number; parent?: unknown; children?: unknown[] };
+    if (currentNode.id && node.id && String(currentNode.id) === String(node.id)) {
+      return parentCandidate;
+    }
+
+    if (Array.isArray(currentNode.children)) {
+      for (const child of currentNode.children) {
+        const found = visit(child, currentNode);
+        if (found) {
+          return found;
+        }
+      }
+    }
+
+    return undefined;
+  };
+
+  return visit(rootNode);
+}
+
 function setupOperationListener(mind: MindElixir, mindMapId: string) {
+  const nodeIdResolver = createNodeIdResolver();
+
   mind.bus.addListener("operation", async (operation) => {
     if (operation.name === "addChild") {
-      const id = operation.obj.id;
-      const parentId = operation.obj.parent?.id;
+      const localId = String(operation.obj.id);
+      const parentNode = operation.obj.parent as { id?: string | number; children?: unknown[] } | undefined;
+      const parentIdCandidate = parentNode?.id ?? (typeof operation.obj.parent === "string" ? operation.obj.parent : undefined) ?? (operation.obj.parent && typeof operation.obj.parent === "object" ? (operation.obj.parent as { id?: string | number }).id : undefined);
+      let parentId = await resolveParentNodeId(parentNode ?? parentIdCandidate, nodeIdResolver);
       const text = operation.obj.topic;
-      const sortOrder = operation.obj.parent?.children?.indexOf(operation.obj);
+      const sortOrder = resolveAddChildSortOrder(
+        parentNode?.children ?? [],
+        operation.obj,
+      );
+
+      if (!parentId && operation.obj && typeof operation.obj === "object") {
+        const rootNode = (mind as unknown as { nodeData?: unknown }).nodeData;
+        const resolvedParentNode = findParentNode(operation.obj as { id?: string | number; parent?: unknown }, rootNode);
+        if (resolvedParentNode?.id) {
+          parentId = String(resolvedParentNode.id);
+        }
+      }
+
+      if (!parentId && parentNode) {
+        const fallbackParentId = String(parentNode.id ?? "");
+        if (fallbackParentId) {
+          parentId = fallbackParentId;
+        }
+      }
+
+      if (!parentId && operation.obj.parent && typeof operation.obj.parent === "object") {
+        const fallbackParentId = String((operation.obj.parent as { id?: string | number }).id ?? "");
+        if (fallbackParentId) {
+          parentId = fallbackParentId;
+        }
+      }
+
+      if (!parentId) {
+        mind.undo();
+        showErrorToast("親ノードのID取得に失敗しました。もう一度お試しください。");
+        return;
+      }
 
       // サーバー側でノードIDを採番する。フロントとサーバーの処理を不可分にするため。
+      const localNodeId = String(operation.obj.id ?? "");
+      const addNodePromise = AddNode(mindMapId, parentId, text, sortOrder).then((node) => node.id);
+      nodeIdResolver.trackPendingNodeId(operation.obj, addNodePromise);
+
       try {
-        const node = await AddNode(mindMapId, parentId, text, sortOrder);
-        operation.obj.id = node.id;
+        const serverNodeId = await addNodePromise;
+        if (localNodeId) {
+          nodeIdResolver.trackResolvedNodeId(localNodeId, serverNodeId);
+        }
+        nodeIdResolver.trackResolvedNodeId(operation.obj, serverNodeId);
+        operation.obj.id = serverNodeId;
       }
       catch (error) {
         mind.undo();
-        // エラー表示
-        alert("ノードの追加に失敗しました。");
+        showErrorToast("ノードの追加に失敗しました。もう一度お試しください。");
+      } finally {
+        nodeIdResolver.clearPendingNodeId(operation.obj);
       }
 
     }
@@ -181,18 +270,39 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
         mind.undo();
         return;
       }
-      const nodeId = operation.objs[0]?.id;
+      const nodeId = operation.objs[0]?.id ? String(operation.objs[0].id) : undefined;
+      if (!nodeId) {
+        mind.undo();
+        showErrorToast("ノードIDの取得に失敗しました。もう一度お試しください。");
+        return;
+      }
       //PEND リリースでは await 不要。MindElixir が UI を先に更新済みで再描画も予定がないため、fire-and-forget の方が速い
-      await RemoveNode(mindMapId, nodeId);
+      try {
+        await RemoveNode(mindMapId, nodeId);
+        showSuccessToast("ノードを削除しました。");
+      }
+      catch (error) {
+        mind.undo();
+        showErrorToast("ノードの削除に失敗しました。もう一度お試しください。");
+      }
     }
 
     if (operation.name === "finishEdit") {
       // テキストの編集が完了した
       // 具体的な動作: テキスト編集後 Enter, Tab, カーソルを外に移す 
-      const nodeId = operation.obj.id;
+      const nodeId = operation.obj.id ? String(operation.obj.id) : undefined;
+      if (!nodeId) {
+        showErrorToast("ノードIDの取得に失敗しました。もう一度お試しください。");
+        return;
+      }
       const editText = operation.obj.topic;
 
-      await EditNodeText(mindMapId, nodeId, editText);
+      try {
+        await EditNodeText(mindMapId, nodeId, editText);
+      }
+      catch (error) {
+        showErrorToast("ノードの編集に失敗しました。もう一度お試しください。");
+      }
     }
   });
 }
