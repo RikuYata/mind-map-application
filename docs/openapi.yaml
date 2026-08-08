@@ -4,10 +4,79 @@ info:
   title: "mind-map-app"
   version: 1.0.0
 
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: connect.sid
+
 paths:
+  /api/auth/register:
+    post:
+      description: ユーザー登録
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+              required:
+                - email
+                - password
+      responses:
+        201:
+          description: Created
+        409:
+          description: Conflict
+
+  /api/auth/login:
+    post:
+      description: ログイン
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+              required:
+                - email
+                - password
+      responses:
+        200:
+          description: OK
+        401:
+          description: Unauthorized
+
+  /api/auth/logout:
+    post:
+      description: ログアウト
+      security:
+        - cookieAuth: []
+      responses:
+        204:
+          description: No Content
+        401:
+          description: Unauthorized
+
   /api/mind-maps:
     get:
       description: マインドマップ一覧の取得
+      security:
+        - cookieAuth: []
       responses:
         200:
           description: マインドマップ一覧
@@ -39,9 +108,15 @@ paths:
                     - name
                     - createdAt
                     - updatedAt
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
       deprecated: false
     post:
       description: マインドマップの新規作成
+      security:
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -66,10 +141,16 @@ paths:
                   name:
                     type: string
                     description: 作成されたマインドマップ名
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
 
   /api/mind-maps/{mindMapsId}:
     get:
       description: マインドマップの取得
+      security:
+        - cookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -113,12 +194,18 @@ paths:
                   - id
                   - name
                   - nodes
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
         404:
-          description: マインドマップが見つからない
+          description: Not Found
 
       deprecated: false
     delete:
       description: マインドマップの削除
+      security:
+        - cookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -129,9 +216,17 @@ paths:
       responses:
         204:
           description: No Content
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+        404:
+          description: Not Found
       deprecated: false
     patch:
       description: マインドマップ名の変更
+      security:
+        - cookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -154,10 +249,18 @@ paths:
       responses:
         200:
           description: Updated
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+        404:
+          description: Not Found
 
   /api/mind-maps/{mindMapsId}/nodes:
     post:
       description: ノードの追加
+      security:
+        - cookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -215,10 +318,18 @@ paths:
                   - mindmap_id
                   - text
                   - sort_order
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+        404:
+          description: Not Found
 
   /api/mind-maps/{mindMapsId}/nodes/{nodesId}:
     patch:
       description: ノードのテキストの変更
+      security:
+        - cookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -245,8 +356,16 @@ paths:
       responses:
         "200":
           description: Updated
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+        404:
+          description: Not Found
     delete:
       description: ノードの削除
+      security:
+        - cookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -261,3 +380,9 @@ paths:
       responses:
         "204":
           description: No Content
+        401:
+          description: Unauthorized
+        403:
+          description: Forbidden
+        404:
+          description: Not Found

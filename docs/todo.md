@@ -1,8 +1,18 @@
 # TODO
 
-Last updated: 2026-07-25
+Last updated: 2026-08-08
 
 ## High Priority
+- [ ] 認証基盤の実装（ADR 0005）
+  - `users` / `sessions` テーブルを追加する。
+  - パスワードハッシュ（bcrypt または argon2）で保存する。
+  - `POST /api/auth/register` / `POST /api/auth/login` / `POST /api/auth/logout` を実装する。
+  - セッション Cookie に `Secure` / `HttpOnly` / `SameSite` を設定する。
+  - ログイン時のセッションID再生成とログアウト時のセッション失効を実装する。
+- [ ] 所有者ベース認可の実装（ADR 0005）
+  - `mind_maps.owner_id` を追加する。
+  - 全 mind map / node 操作で所有者チェックを適用する。
+  - 未認証 401、非所有者 403、未存在 404 のレスポンスを統一する。
 - [x] OpenAPI と実装の整合
   - `POST /api/mind-maps/:mindMapsId/nodes` の `id` 責務を統一する。
   - 実装に合わせる場合: OpenAPIから `id` 必須を外し、レスポンスに採番後 `id` を明記する。

@@ -1,7 +1,7 @@
 ---
 description: "Use when designing authentication and authorization, RBAC/ABAC policy design, session/JWT strategy, permission model, threat modeling, and secure API access control reviews. Trigger words: 認証, 認可, 権限設計, RBAC, ABAC, JWT, セッション, OIDC, OAuth2, access control."
 name: "Auth Architecture Designer"
-tools: [read, search, web, todo]
+tools: [vscode, execute, read, agent, edit, search, web, browser, todo]
 model: "GPT-5 (copilot)"
 argument-hint: "対象システム、想定ユーザー、認証方式候補、守るべきリソースと操作、運用制約を入力してください"
 user-invocable: true

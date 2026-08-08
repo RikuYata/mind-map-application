@@ -11,6 +11,8 @@
   - `0003-sort-order-range-and-resequencing-policy.md`
 - 0004: ノードID同期と DELETE 204 応答の扱い
   - `0004-node-id-sync-race-and-delete-204-handling.md`
+- 0005: 認証方式はセッションベースを採用し、OAuth2/OIDC は将来拡張とする
+  - `0005-authentication-architecture.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。
