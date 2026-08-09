@@ -66,10 +66,25 @@
 
 ## Implementation Notes
 - 追加予定のテーブル:
-  - users: ユーザー情報
+  - users: ユーザー情報（MVP 最小構成）
+    - id
+    - email
+    - password_hash
+    - created_at
+    - updated_at
   - sessions: セッション情報
+    - MVP では、以下の必須属性のみを持つものとする:
+      - id
+      - user_id
+      - session_id
+      - expires_at
+      - created_at
+      - revoked_at
 - 追加予定のカラム:
   - mind_maps.owner_id
+- users テーブルの補足:
+  - email は正規化（trim + lowercase）して保存する。
+  - email は一意制約（UNIQUE）を設定する。
 - 追加予定の保護方針:
   - 未認証ユーザーは 401 を返す
   - 認証済みだが所有者でない場合は 403 を返す
