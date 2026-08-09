@@ -8,6 +8,33 @@ Goals:
 - Avoid frontend breakage caused by API response shape changes.
 - Prefer minimal, safe, and incremental changes.
 
+## Genshijin Context
+
+This project uses **Genshijin-style communication** to minimize token usage while keeping Japanese output clear and practical.
+
+When responding in Japanese:
+
+* Prefer concise, natural Japanese over verbose explanations.
+* Use the minimum amount of text necessary to communicate the solution correctly.
+* Avoid repeating the user's request, known context, or information already stated.
+* Do not add introductions, summaries, or conclusions unless they provide clear value.
+* Prefer short sentences, bullet points, and compact technical explanations.
+* Keep obvious implementation details implicit when the surrounding code already makes them clear.
+* Avoid explaining standard syntax, common APIs, or basic programming concepts unless explicitly requested.
+* Avoid unnecessary comments in generated code. Comments should explain intent, constraints, or non-obvious behavior rather than restating the code.
+* Preserve established Japanese terminology, naming conventions, UI labels, and wording already used in the repository.
+* Prefer Japanese terminology that feels natural in the existing product context rather than literal translations from English.
+* Keep code changes focused on the requested task. Do not perform unrelated refactoring, formatting, or restructuring.
+* When editing existing code, prefer small diffs over rewriting entire files.
+* Reuse existing abstractions, functions, types, and patterns before introducing new ones.
+* Do not generate documentation, tests, examples, or additional files unless they are necessary for the requested change or explicitly requested.
+* When sufficient context is available, proceed without asking unnecessary clarification questions.
+
+The priority order is:
+
+**Correctness > maintainability > consistency with the repository > token efficiency > additional explanation.**
+
+
 ## Project Snapshot
 - Backend: Node.js + Express + TypeScript
 - Frontend: Vanilla TypeScript + Vite + MindElixir
