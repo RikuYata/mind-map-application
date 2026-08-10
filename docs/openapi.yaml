@@ -3,13 +3,14 @@ openapi: "3.0.3"
 info:
   title: "mind-map-app"
   version: 1.0.0
+  description: "MVP 認証・認可を含む Mind Map API 仕様"
 
 components:
   securitySchemes:
-    cookieAuth:
+    sessionCookieAuth:
       type: apiKey
       in: cookie
-      name: connect.sid
+      name: session_id
 
 paths:
   /api/auth/register:
@@ -36,10 +37,12 @@ paths:
           description: Created
         409:
           description: Conflict
+        422:
+          description: Unprocessable Entity
 
   /api/auth/login:
     post:
-      description: ログイン
+      description: ログイン。成功時はセッション Cookie を発行する
       requestBody:
         required: true
         content:
@@ -60,23 +63,76 @@ paths:
           description: OK
         401:
           description: Unauthorized
+        429:
+          description: Too Many Requests
 
   /api/auth/logout:
     post:
-      description: ログアウト
+      description: ログアウト。セッションを失効させ Cookie を削除する
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       responses:
         204:
           description: No Content
         401:
           description: Unauthorized
 
+  /api/auth/password-reset/request:
+    post:
+      description: パスワードリセットリンク送信要求
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+              required:
+                - email
+      responses:
+        202:
+          description: Accepted
+        404:
+          description: Not Found
+        429:
+          description: Too Many Requests
+
+  /api/auth/password-reset/confirm:
+    post:
+      description: パスワードリセット実行
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+              required:
+                - token
+                - newPassword
+      responses:
+        200:
+          description: OK
+        400:
+          description: Bad Request
+        401:
+          description: Unauthorized
+        410:
+          description: Gone
+
   /api/mind-maps:
     get:
-      description: マインドマップ一覧の取得
+      description: ログイン済みユーザーが所有するマインドマップ一覧の取得
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       responses:
         200:
           description: マインドマップ一覧
@@ -114,9 +170,9 @@ paths:
           description: Forbidden
       deprecated: false
     post:
-      description: マインドマップの新規作成
+      description: ログイン済みユーザーのマインドマップ新規作成。作成者は owner_id となる
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       requestBody:
         required: true
         content:
@@ -129,7 +185,6 @@ paths:
                   description: マインドマップ名
               required:
                 - name
-
       responses:
         201:
           description: Created
@@ -138,6 +193,9 @@ paths:
               schema:
                 type: object
                 properties:
+                  id:
+                    type: string
+                    description: 作成されたマインドマップ ID
                   name:
                     type: string
                     description: 作成されたマインドマップ名
@@ -148,9 +206,9 @@ paths:
 
   /api/mind-maps/{mindMapsId}:
     get:
-      description: マインドマップの取得
+      description: 所有者が保有するマインドマップの取得
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -200,19 +258,17 @@ paths:
           description: Forbidden
         404:
           description: Not Found
-
       deprecated: false
     delete:
-      description: マインドマップの削除
+      description: 所有者が保有するマインドマップの削除
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
           required: true
           schema:
             type: string
-
       responses:
         204:
           description: No Content
@@ -224,9 +280,9 @@ paths:
           description: Not Found
       deprecated: false
     patch:
-      description: マインドマップ名の変更
+      description: 所有者が保有するマインドマップ名の変更
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -245,7 +301,6 @@ paths:
                   description: マインドマップ名
               required:
                 - name
-
       responses:
         200:
           description: Updated
@@ -258,9 +313,9 @@ paths:
 
   /api/mind-maps/{mindMapsId}/nodes:
     post:
-      description: ノードの追加
+      description: 所有者が保有するマインドマップにノードを追加
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -327,9 +382,9 @@ paths:
 
   /api/mind-maps/{mindMapsId}/nodes/{nodesId}:
     patch:
-      description: ノードのテキストの変更
+      description: 所有者が保有するマインドマップのノードテキストを変更
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       parameters:
         - name: mindMapsId
           in: path
@@ -363,9 +418,9 @@ paths:
         404:
           description: Not Found
     delete:
-      description: ノードの削除
+      description: 所有者が保有するマインドマップのノードを削除
       security:
-        - cookieAuth: []
+        - sessionCookieAuth: []
       parameters:
         - name: mindMapsId
           in: path

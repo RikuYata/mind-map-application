@@ -5,12 +5,23 @@
   POST /api/auth/login
 - ログアウトする
   POST /api/auth/logout
+- パスワードリセット要求を送信する
+  POST /api/auth/password-reset/request
+- パスワードリセットを実行する
+  POST /api/auth/password-reset/confirm
 - セッションベース認証を採用する
-  - Cookie にセッション ID を保持する
-  - 認証状態はサーバー側で管理する
+  - 認証状態はサーバー側の sessions テーブルで管理する
+  - ブラウザには session_id を HttpOnly / Secure / SameSite Cookie で保持する
   - 未認証ユーザーには 401 を返す（保護対象 API）
   - 認証済みでも所有者でない場合は 403 を返す
   - 対象リソースが存在しない場合は 404 を返す
+  - 状態変更系の API では CSRF トークンと Origin / Referer 検証を併用する
+
+## 認可モデル [MVP]
+- すべての mind map / node API は owner_id ベースの認可を適用する
+- mind_maps.owner_id を持たせ、本人以外のマップは操作できない
+- ノード操作も対象マップの所有者に限定する
+- 認証・認可の判定境界は、ユーザー解決とリソース所有者判定を分離して実装する
 
 ## マインドマップ作成・編集 [MVP]
 - 新規マインドマップを作成する
@@ -28,9 +39,6 @@
 - 既存マインドマップを開いて編集する
   GET /api/mind-maps/[id]
   → 正規化メタデータ（マップ情報 + nodes 配列）を DB の形のまま JSON で返す（UI ライブラリ形式への変換はフロントのアダプターで行う）
-- 所有者ベースの認可を適用する
-  - mind_maps.owner_id を持たせ、本人以外のマップは操作できない
-  - ノード操作も対象マップの所有者に限定する
 
 ## マインドマップ一覧 [MVP]
 - 自分が作成したマインドマップの一覧を表示する

@@ -1,10 +1,10 @@
 # Current Status
 
-Last updated: 2026-08-08
+Last updated: 2026-08-10
 
-## 1. Build Status
-- Backend build: success (`npm run build`)
-- Frontend build: success (`npm run build:client`)
+## 1. Documentation Status
+- ADR 0005 の認証設計を反映し、関連ドキュメントを更新済み。
+- 認証・認可の実装はまだ未着手であり、今後の実装タスクとして整理中。
 
 ## 2. Implemented (MVP Core)
 - ページルーティング
@@ -20,9 +20,6 @@ Last updated: 2026-08-08
   - 追加: `POST /api/mind-maps/:mindMapsId/nodes`
   - テキスト編集: `PATCH /api/mind-maps/:mindMapsId/nodes/:nodesId`
   - 削除: `DELETE /api/mind-maps/:mindMapsId/nodes/:nodesId`
-- フロント挙動
-  - MindElixir operation イベントで追加/編集/削除をAPI同期
-  - 複数ノード選択削除は `mind.undo()` により無効化
 
 ## 3. Design Decisions Added in This Session
 - ノードID採番方針と複数削除ポリシー
@@ -37,21 +34,12 @@ Last updated: 2026-08-08
   - `docs/adr/0005-authentication-architecture.md`
 
 ## 4. Known Gaps / Risks
-- ADR 0005 は Proposed であり、認証・認可（users/sessions テーブル、`mind_maps.owner_id`、ログイン/ログアウト実装）は未着手。
-- `PATCH /api/mind-maps/:mindMapsId/nodes/:nodesId` は router 側の `catch` で 500 を返す。DB層でも例外は再送出されるため、予期せぬDB例外が 404 に誤変換されるリスクは低減済み。
-- DB接続関数 `ConnectToDatabase` が `mindmap_router.ts` と `node_router.ts` に重複。
-- ルーターでのバリデーション粒度は最小限で、文字数制約・正規化ルールは未定義。
+- 認証・認可の実装は未着手。`users` / `sessions` / `mind_maps.owner_id` / 認証ミドルウェアの追加が必要。
+- パスワードリセット、CSRF、アカウントロックアウト、セッションローテーションは設計済みだが未実装。
+- 既存の mind map / node API には所有者チェックがまだ追加されていない。
 
-## 5. Tried But Failed (For Restart Context)
-- クライアントIDをそのまま永続化する方針は、後続の親子参照で不整合を招きやすかった。
-- `parent_id` 先行厳密チェックは、ID真正値の同期前だと誤検知が発生しやすかった。
-
-## 6. Restart Checklist
-1. `npm install`
-2. `npm run build`
-3. `npm run build:client`
-4. `npm run dev:all`（または backend/frontend を個別起動）
-5. 動作確認:
-   - 一覧表示 -> 新規作成 -> 編集画面遷移
-   - 子ノード追加/編集/削除
-   - 複数選択で削除操作してもロールバックされること
+## 5. Restart Checklist
+1. 認証用テーブルと初期スキーマを追加する。
+2. 登録 / ログイン / ログアウト / パスワードリセット API を実装する。
+3. 認証ミドルウェアと所有者ベース認可を追加する。
+4. 401 / 403 / 404 のレスポンス方針を API 全体へ適用する。
