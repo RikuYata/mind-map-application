@@ -157,7 +157,7 @@
     - last_used_at
 
 ## TODO
-- [ ] users / sessions / access_tokens / refresh_tokens / mind_maps.owner_id の DB スキーマを追加する
+- [x] users / sessions / access_tokens / refresh_tokens / mind_maps.owner_id の DB スキーマを追加する
 - [ ] ユーザー登録 API を実装する（email 正規化、UNIQUE 制約、パスワードハッシュ化、任意メール認証）
 - [ ] ログイン API を実装する（セッション ID 再生成、ログイン試行制限、指数バックオフ、ロックアウト）
 - [ ] ログアウト API を実装する（サーバー側セッション失効と Cookie 破棄）
