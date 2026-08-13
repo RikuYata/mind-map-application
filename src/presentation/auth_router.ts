@@ -101,8 +101,52 @@ authRouter.post('/api/auth/register', async (req, res) => {
 });
 
 authRouter.post('/api/auth/login', async (req, res) => {
-  console.log('TODO: /api/auth/login is not implemented yet');
-  return res.status(501).json({ message: 'not implemented yet' });
+  if (!req.body || !req.get('content-type')?.startsWith('application/json')) {
+    return res.status(400).json({ message: 'Invalid request' });
+  }
+  const { email, password } = req.body;
+  const emailError = validateEmail(email);
+  if (emailError) {
+    return res.status(400).json({ message: emailError });
+  }
+  const passwordError = validatePassword(password);
+  if (passwordError) {
+    return res.status(400).json({ message: passwordError });
+  }
+
+  const normalizedEmail = normalizeEmail(email);
+
+  let conn: Client | null = null;
+  try {
+    //メールとパスワード取得
+    conn = await ConnectToDatabase();
+    const ret1 = await conn.query(`select password_hash, failed_login_count from users where email = $1`, [normalizedEmail]);
+    // メールが存在するか？
+    if (ret1.rowCount === 0) {
+      return res.status(400).json({ message: `specified email ${normalizedEmail} not exist` });
+    }
+
+    // パスワードがあっているか？
+    const fetchedPasswordHash = ret1.rows[0].password_hash;
+    const isPasswordMatch = await bcrypt.compare(password, fetchedPasswordHash);
+    if (!isPasswordMatch) {
+      // 失敗をカウント
+      const failed_login_count = ret1.rows[0].failed_login_count + 1;
+      const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [failed_login_count, normalizedEmail]);
+      // PEND 5回失敗でアカウントロック
+      return res.status(400).json({ message: 'password is incorrect' });
+    }
+
+    return res.status(200).json({ message: 'login successful' });
+
+
+  } catch (error) {
+
+  } finally {
+    if (conn) {
+      conn.end();
+    }
+  }
 });
 
 authRouter.post('/api/auth/logout', async (req, res) => {
