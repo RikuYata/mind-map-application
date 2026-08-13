@@ -7,6 +7,7 @@ import "dotenv/config"
 
 import { mindMapRouter } from "./presentation/mindmap_router";
 import { nodeRouter } from "./presentation/node_router";
+import { authRouter } from "./presentation/auth_router";
 
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use(authRouter);
 app.use(mindMapRouter);
 app.use(nodeRouter);
 
