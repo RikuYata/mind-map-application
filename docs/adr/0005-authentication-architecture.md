@@ -74,6 +74,58 @@
   - Cookie には `SameSite` / `Secure` / `HttpOnly` を設定する。
   - 状態変更系エンドポイント（POST / PUT / PATCH / DELETE）では CSRF トークン検証を必須とする。
   - 防御を多層化するため、`Origin` / `Referer` の検証も併用する。
+8. トークン発行は「平文は URL/HTTP Cookie に保持し、DB にはハッシュを保存する」方式を採用する。
+  - すべてのトークン値は `crypto.randomBytes(32).toString('hex')` などの暗号学的に安全な乱数で生成する。
+  - 生成後、DB には `token_hash` のみを保存し、平文のトークン文字列はレスポンスに出力しない。
+  - 生成した生トークンは `Set-Cookie` でブラウザへ返す。`access_token` は `HttpOnly` Cookie、`session_id` も同じく `HttpOnly` Cookie とする。
+  - Cookie の有効期限は `access_token` 15 分、`session_id` 7 日、`csrf_token` は短命（例: 1 時間）とする。
+  - API 認証時は Cookie に入った生トークンを取り出し、対応する `token_hash` を `bcrypt.compare()` で比較して有効性を確認する。
+  - `session_id` の検証は `sessions` テーブルを参照し、`expires_at` と `revoked_at` のチェックを行う。
+  - `access_tokens` / `refresh_tokens` は `expires_at` で失効し、`revoked_at` があるものは認証失敗として扱う。
+  - `refresh_token` はローテーション方式で更新し、古い token は `revoked_at` を設定して再利用不可とする。
+  - 「同一ユーザーの同時有効セッション数 5 未満」制約は、認証時に `sessions` の件数を確認して超過時に最も古いセッションを失効させてから新規セッションを作成する。
+
+### Concrete issuance flow
+- ログイン成功時の実装順序は以下の通りとする。
+  1. `users` からユーザーを取得し、`password_hash` を `bcrypt.compare()` で検証する。
+  2. `sessions` に新規 row を INSERT し、`session_id` を取得する。
+  3. `access_token` を生成し、`bcrypt.hash(rawToken, 12)` で `token_hash` を作る。
+  4. `access_tokens` に `session_id` / `user_id` / `token_hash` / `expires_at` を INSERT する。
+  5. `refresh_token` を生成し、`bcrypt.hash(rawToken, 12)` で `token_hash` を作る。
+  6. `refresh_tokens` に `session_id` / `user_id` / `token_hash` / `rotation_counter = 0` / `expires_at` を INSERT する。
+  7. `res.cookie('session_id', sessionId, { httpOnly: true, secure: true, sameSite: 'lax' })` を設定する。
+  8. `res.cookie('access_token', rawAccessToken, { httpOnly: true, secure: true, sameSite: 'lax' })` を設定する。
+  9. `res.cookie('csrf_token', csrfToken, { httpOnly: false, secure: true, sameSite: 'lax' })` を設定する。
+  10. 200 または 201 のレスポンスを返す。
+
+### Refresh rotation flow
+- `POST /api/auth/session/refresh` の実装は以下の手順とする。
+  1. Cookie から `session_id` と `refresh_token` を取得する。
+  2. `refresh_tokens` から `session_id` に紐づく最新 row を検索し、`revoked_at IS NULL` かつ `expires_at > now()` を満たす row を対象にする。
+  3. `bcrypt.compare(rawRefreshToken, storedHash)` で一致を確認する。
+  4. 一致した場合、新しい `refresh_token` と `access_token` を新規生成する。
+  5. 古い `refresh_tokens` row に `revoked_at = now()` と `replaced_by_token_hash = newHash` を設定する。
+  6. 新しい `refresh_tokens` row を挿入し、`rotation_counter = old.rotation_counter + 1` とする。
+  7. 既存の `access_tokens` を `revoked_at` により失効させ、古い Cookie を削除して新しい Cookie を再設定する。
+  8. 失敗時は `401` を返し、異常検知時は該当セッションを失効させる。
+
+### Middleware-level validation
+- 認証ミドルウェアは以下を行う。
+  - Cookie から `session_id` と `access_token` を取得する。
+  - `sessions` で `session_id` の存在と有効期限を確認する。
+  - `access_tokens` で `session_id` に紐づく最新 token を確認する。
+  - `bcrypt.compare(rawAccessToken, storedHash)` により一致を確認する。
+  - `req.user = { id: user_id }` を設定する。
+  - 失敗時は `401 Unauthorized` を返す。
+- 認可ミドルウェアは以下を行う。
+  - `mind_maps` または `nodes` の対象 ID を解決する。
+  - `owner_id` を比較し、異なれば `403 Forbidden` を返す。
+  - 対象が存在しない場合は `404 Not Found` を返す。
+
+### Implementation note
+- この設計により、認証情報の「秘密」部分と「ID」部分を分割し、平文トークンの漏えいを抑えながら Cookie ベースのブラウザ認証を安全に行う。
+- 例えば、`access_token` はブラウザに保持するが、DB にはハッシュのみ保存するので、DB 漏えい時でも直接のトークン復元が困難になる。
+- 実装での主要なライブラリは `crypto` と `bcrypt` を用い、Express の `res.cookie()` と `req.cookies` により Cookie を管理する。
 
 ## Consequences
 

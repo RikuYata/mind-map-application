@@ -1,0 +1,127 @@
+# ADR 0006: 認証実装の未対応項目と完了チェックリストを明文化する
+
+- Status: Proposed
+- Date: 2026-08-14
+
+## Context
+
+現在の実装では、登録とログインの雛形は存在するが、認証・認可の設計要件が ADR 0005 で定義された状態まで未完了である。
+
+特に以下の点が未対応であり、MVP としては本番前に埋める必要がある。
+
+- Cookie の有効期限とセッション管理が ADR の定義と一致していない
+- CSRF トークンの生成はあるが、検証が未実装である
+- 認証ミドルウェアと認可ミドルウェアが未実装である
+- logout / refresh / me / password-reset の API が未実装である
+- owner_id ベースの認可判定と 401 / 403 / 404 の使い分けが未確定である
+- ロックアウト・失効・ローテーションの安全性が未実装である
+
+この ADR は設計変更を増やすものではなく、現行実装と ADR 0005 のギャップを修正するための明確な実装チェックリストとして扱う。
+
+## Decision
+
+1. 既存の ADR 0005 の決定事項を維持する。
+   - MVP はセッションベース認証を採用する
+   - 全 API を保護対象とする
+   - owner_id を基準に認可を行う
+   - CSRF 対策は SameSite だけでなくトークンベースと Origin / Referer 検証を併用する
+   - token は平文を Cookie に保持し、DB には hash を保存する
+
+2. 実装上の未対応項目を、完了判定可能なチェックリストとして扱う。
+   - すべての未完了項目を明示し、レビュー時に状態を確認する
+   - 実装完了前に本番相当の認証 API を開放しない
+
+3. 「認証完了」と見なす条件は以下とする。
+   - 未認証時 401
+   - 認可なし時 403
+   - 対象なし時 404
+   - セッション、トークン、リセットトークン、パスワードがハッシュ化されている
+   - Cookie 設定が Secure / HttpOnly / SameSite に従っている
+   - CSRF トークン対策が state-changing API で必須である
+
+## Required implementation checklist
+
+### A. ログイン / セッション初期化
+- [x] ログイン成功時に session_id を作成し、sessions テーブルへ保存する
+- [x] session_id に 7 日の expires_at を設定する
+- [x] access_token を生成し、access_tokens テーブルへ token_hash を保存する
+- [x] access_token の有効期限は 15 分とする
+- [x] refresh_token を生成し、refresh_tokens テーブルへ token_hash を保存する
+- [x] refresh_token の有効期限は 7 日とする
+- [x] Set-Cookie で session_id, access_token, refresh_token, csrf_token を返す
+- [x] session_id と access_token は HttpOnly / Secure / SameSite を設定する
+- [x] csrf_token は短命で、HttpOnly ではなくブラウザ JS から読める形にする
+- [x] 登録済みユーザーが存在しない場合は 401 を返す
+- [x] パスワード不一致時は 401 を返し、failed_login_count を更新する
+- [ ] ロック時は 423 または 401 の扱いを明文化する
+
+### B. CSRF 対策
+- [ ] POST / PUT / PATCH / DELETE に対して CSRF 検証を必須とする
+- [ ] Cookie の csrf_token と request header の X-CSRF-Token を比較する
+- [ ] 一致しない場合は 403 を返す
+- [ ] Origin / Referer を検証し、正規ドメイン以外を拒否する
+- [ ] SameSite だけに依存しない
+- [ ] ログイン API 自体は CSRF 脆弱性を避けるため、認証用の制限を明文化する
+
+### C. 認証ミドルウェア
+- [ ] Cookie から session_id と access_token を取得する
+- [ ] sessions で session_id の存在と expires_at / revoked_at を確認する
+- [ ] access_tokens で対応する最新 token を取得する
+- [ ] bcrypt.compare(rawAccessToken, token_hash) で一致確認する
+- [ ] 検証に失敗した場合は 401 を返す
+- [ ] req.user = { id: user_id } を設定する
+
+### D. 認可ミドルウェア
+- [ ] mind_maps / nodes の対象 id を解決する
+- [ ] owner_id の一致確認を行う
+- [ ] 認可失敗時は 403 を返す
+- [ ] 対象が存在しない場合は 404 を返す
+- [ ] すべての状態変更 API と参照 API に対して default deny を適用する
+
+### E. セッション失効・ローテーション
+- [ ] logout API で session_id / access_token / refresh_token を失効させる
+- [ ] refresh API で refresh_token のローテーションを実装する
+- [ ] 使用済みの古い refresh token を revoked_at で失効させる
+- [ ] 新しい refresh token と access token を再発行する
+- [ ] 同一ユーザーの同時有効セッション数上限 5 を守る
+- [ ] パスワード変更時に全セッションを失効させる
+- [ ] 権限変更時に全セッションを失効させる
+
+### F. パスワード / リセット実装
+- [ ] パスワードは bcrypt でハッシュ化して保存する
+- [ ] reset token はハッシュ化して保存する
+- [ ] リセットトークンの有効期限は 30 分とする
+- [ ] 再発行時に既存未使用トークンを失効させる
+- [ ] 5 回失敗したらトークンを失効させる
+- [ ] 同一アカウントの短時間連続発行をレート制限する
+
+### G. HTTP レスポンスとエラー設計
+- [ ] 401 は未認証または認証失敗
+- [ ] 403 は認証済みだが権限がない
+- [ ] 404 は対象が存在しない
+- [ ] エラーオブジェクトそのものをレスポンスに出力しない
+- [ ] 内部エラーはサーバーログへ記録し、外部には固定メッセージのみ返す
+
+### H. DB とスキーマ整合
+- [x] sessions, access_tokens, refresh_tokens の使い方が ADR と一致している
+- [x] revoked_at, replaced_by_token_hash, last_used_at などの監査項目が利用されている
+- [x] auth_version / session_version / revoked_session_version の概念が実際の実装と整合する
+- [ ] mind_maps.owner_id が新規作成時に必ず作成者の user_id を設定する
+
+## Consequences
+
+### Positive
+- 実装の完了判定が明確になる
+- 認証設計の抜け漏れをレビューで発見しやすくなる
+- 未実装機能を後続作業として正しく分離できる
+
+### Negative
+- 現時点のコードは一部の設計だけ先行しており、実装が未完了であることが明確になる
+- 導入初期は CSRF とセッション失効周りの実装工数が増える
+
+## Implementation note
+
+この ADR では、認証機能を「設計として完成した状態」と「実装として完成した状態」を分離して扱う。
+実装完了の基準は、ADR 0005 の方針に対して各チェック項目がすべて [x] になった時点とする。
+
+認証周辺の追加開発は、この チェックリストを順番に閉じていく方式が最も安全である。

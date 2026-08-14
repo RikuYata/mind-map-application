@@ -1,8 +1,11 @@
 import express from 'express';
+import crypto from 'crypto'
 
+const isProduction = process.env.NODE_ENV === 'production'
 
 import { ConnectToDatabase } from '../dataaccess/connection';
 import { Client } from 'pg';
+import { toUSVString } from 'util';
 
 export const authRouter = express.Router();
 
@@ -107,11 +110,11 @@ authRouter.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body;
   const emailError = validateEmail(email);
   if (emailError) {
-    return res.status(400).json({ message: emailError });
+    return res.status(401).json({ message: emailError });
   }
   const passwordError = validatePassword(password);
   if (passwordError) {
-    return res.status(400).json({ message: passwordError });
+    return res.status(401).json({ message: passwordError });
   }
 
   const normalizedEmail = normalizeEmail(email);
@@ -120,28 +123,95 @@ authRouter.post('/api/auth/login', async (req, res) => {
   try {
     //メールとパスワード取得
     conn = await ConnectToDatabase();
-    const ret1 = await conn.query(`select password_hash, failed_login_count from users where email = $1`, [normalizedEmail]);
+    const ret1 = await conn.query(`select id, password_hash, failed_login_count from users where email = $1`, [normalizedEmail]);
     // メールが存在するか？
     if (ret1.rowCount === 0) {
-      return res.status(400).json({ message: `specified email ${normalizedEmail} not exist` });
+      return res.status(401).json({ message: `specified email ${normalizedEmail} not exist` });
     }
 
+    const { id, password_hash, failed_login_count } = ret1.rows[0];
+
     // パスワードがあっているか？
-    const fetchedPasswordHash = ret1.rows[0].password_hash;
-    const isPasswordMatch = await bcrypt.compare(password, fetchedPasswordHash);
+    const isPasswordMatch = await bcrypt.compare(password, password_hash);
     if (!isPasswordMatch) {
       // 失敗をカウント
-      const failed_login_count = ret1.rows[0].failed_login_count + 1;
-      const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [failed_login_count, normalizedEmail]);
-      // PEND 5回失敗でアカウントロック
-      return res.status(400).json({ message: 'password is incorrect' });
+      const insertFailedLoginCount = failed_login_count + 1;
+      const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [insertFailedLoginCount, normalizedEmail]);
+      // TODO 5回失敗でアカウントロック
+      return res.status(401).json({ message: 'password is incorrect' });
     }
+
+    // TODO セッション数が多い場合は429を返す
+
+    // expressのセッションライブラリ"express-sessions"を使わない
+    // https://expressjs.com/ja/resources/middleware/cookie-session/
+    // 理由: 以下の要件に合わないため
+    // - セッション情報を PostgreSQL の sessions に持たせたい
+    // - refresh_tokens をローテーションしたい
+    // - セッションごとに失効・再発行の制御が必要
+    // - 所有者チェックと認可ミドルウェアを分離したい
+    // - CSRF トークンと Cookie の管理を安全に行いたい
+
+    // セッション情報を作成する
+    // 7日
+    const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    // 1. sessions に新しいセッション row を INSERT
+    const ret3 = await conn.query(`insert into sessions (user_id, expires_at) values ($1, $2) returning id`, [id, sessionExpiresAt]);
+    if (ret3.rowCount === 0) {
+      return res.status(500).json({ message: 'Internal Server Error' });
+    }
+    const sessionId = ret3.rows[0].id;
+    // 2. access_tokens と refresh_tokens を INSERT
+    // 15分
+    const accessExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    // 7日
+    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const accessToken = crypto.randomBytes(32).toString('hex');
+    const accessTokenHash = await bcrypt.hash(accessToken, saltRounds);
+    const refreshToken = crypto.randomBytes(32).toString('hex');
+    const refreshTokenHash = await bcrypt.hash(refreshToken, saltRounds);
+    const ret4 = await conn.query(`insert into access_tokens (session_id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)`, [sessionId, id, accessTokenHash, accessExpiresAt]);
+    const ret5 = await conn.query(`insert into refresh_tokens (session_id, user_id, token_hash, rotation_counter, expires_at) values ($1, $2, $3, 0, $4)`, [sessionId, id, refreshTokenHash, refreshExpiresAt]);
+
+    // 3. session_id を HttpOnly Cookie にセット
+    res.cookie('session_id', sessionId, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7日
+    });
+    res.cookie('access_token', accessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 15 * 60 * 1000, // 15分
+    });
+    res.cookie('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7日
+    });
+
+    // 4. CSRF トークンを発行して Cookie or header に付与
+    const csrfToken = crypto.randomBytes(32).toString('hex');
+    res.cookie('csrf_token', csrfToken, {
+      httpOnly: false, // jsから読めるようにしないとヘッダーにセットできない
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7日
+    });
 
     return res.status(200).json({ message: 'login successful' });
 
 
   } catch (error) {
-
+    console.error(error);
+    return res.status(500).json({ message: 'Internal Server Error' });
   } finally {
     if (conn) {
       conn.end();
