@@ -1,16 +1,80 @@
-import express from 'express';
+import express, { NextFunction } from 'express';
 import crypto from 'crypto'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
 import { ConnectToDatabase } from '../dataaccess/connection';
 import { Client } from 'pg';
-import { toUSVString } from 'util';
 
 export const authRouter = express.Router();
 
 const bcrypt = require('bcrypt');
 const saltRounds = 12;
+
+const cookieParser = require('cookie-parser');
+
+const allowedOrigins = new Set(
+  [
+    'http://localhost:5173',
+    'http://localhost:3000',
+  ]
+);
+
+const validateBrowserOrigin = (req: any, res: any, next: any) => {
+  const origin = req.get('origin');
+  const referer = req.get('referer');
+
+  const candidate = origin ?? referer;
+
+  if (!candidate) {
+    // ブラウザが Origin を送らない場合は、API クライアント側で明示的に扱う
+    return res.status(403).json({ message: 'Invalid origin' });
+  }
+
+  try {
+    const url = new URL(candidate);
+    if (!allowedOrigins.has(url.origin)) {
+      return res.status(403).json({ message: 'Invalid origin' });
+    }
+
+    return next();
+  } catch {
+    return res.status(403).json({ message: 'Invalid origin' });
+  }
+};
+
+const csrfProtection = (
+  req: any,
+  res: any,
+  next: any
+) => {
+  // GET/HEAD/OPTIONSは通常CSRF対象外
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return next();
+  }
+
+  // req.cookieについて
+  // https://expressjs.com/en/5x/api/request/#reqcookies
+  const cookieToken = req.cookies?.csrf_token;
+  const headerToken = req.get('x-csrf-token');
+
+  if (typeof cookieToken !== 'string' || typeof headerToken !== 'string') {
+    return res.status(403).json({ message: 'Invalid CSRF token' });
+  }
+
+  // crypto.timingSafeEqual(a, b)について
+  // 攻撃者はパスワード比較のわずかなタイミングの違いからパスワードを特定する。それを防ぐ
+  // https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b
+  const cookieBuf = Buffer.from(cookieToken);
+  const headerBuf = Buffer.from(headerToken);
+  if (cookieBuf.length !== headerBuf.length || !crypto.timingSafeEqual(cookieBuf, headerBuf)) {
+    return res.status(403).json({ message: 'Invalid CSRF token' });
+  }
+
+  return next();
+
+
+}
 
 // Eメール正規化の例
 // " User@example.com " → "user@example.com"
@@ -47,6 +111,14 @@ const validatePassword = (value: unknown): string | null => {
 
   return null;
 };
+
+
+authRouter.use(cookieParser);
+authRouter.use(csrfProtection);
+// Origin/Referer検証
+// https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Origin
+// https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Referer
+authRouter.use(validateBrowserOrigin);
 
 authRouter.post('/api/auth/register', async (req, res) => {
   if (!req.body || !req.get('content-type')?.startsWith('application/json')) {
@@ -123,23 +195,43 @@ authRouter.post('/api/auth/login', async (req, res) => {
   try {
     //メールとパスワード取得
     conn = await ConnectToDatabase();
-    const ret1 = await conn.query(`select id, password_hash, failed_login_count from users where email = $1`, [normalizedEmail]);
+    const ret1 = await conn.query(`select id, password_hash, failed_login_count, locked_until from users where email = $1`, [normalizedEmail]);
     // メールが存在するか？
     if (ret1.rowCount === 0) {
       return res.status(401).json({ message: `specified email ${normalizedEmail} not exist` });
     }
 
-    const { id, password_hash, failed_login_count } = ret1.rows[0];
+    const user = ret1.rows[0];
+
+    // ロック解除が未来ならばログイン不可
+    if (user.locked_until && new Date(user.locked_until) > new Date()) {
+      return res.status(423).json({ message: 'account is temporarily locked' });
+    }
 
     // パスワードがあっているか？
-    const isPasswordMatch = await bcrypt.compare(password, password_hash);
+    const isPasswordMatch = await bcrypt.compare(password, user.password_hash);
     if (!isPasswordMatch) {
       // 失敗をカウント
-      const insertFailedLoginCount = failed_login_count + 1;
-      const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [insertFailedLoginCount, normalizedEmail]);
-      // TODO 5回失敗でアカウントロック
+      const nextFailedCount = Number(user.failed_login_count || 0) + 1;
+      const LOCKED_FAILURE_LIMIT = 5;
+      if (nextFailedCount >= LOCKED_FAILURE_LIMIT) {
+        // 5回失敗でアカウントロック
+        const now = new Date();
+        const ret2 = await conn.query(`update users set failed_login_count = $1, locked_until = $2 where email = $3`, [nextFailedCount, new Date(now.getTime() + 15 * 60 * 1000), normalizedEmail]);
+        return res.status(423).json({ message: 'account is temporarily locked' })
+      }
+      const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, normalizedEmail]);
       return res.status(401).json({ message: 'password is incorrect' });
     }
+
+    // パスワード合致
+    await conn.query(
+      `UPDATE users
+   SET failed_login_count = 0,
+       locked_until = NULL
+   WHERE id = $1`,
+      [user.id]
+    );
 
     // TODO セッション数が多い場合は429を返す
 
@@ -156,7 +248,7 @@ authRouter.post('/api/auth/login', async (req, res) => {
     // 7日
     const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     // 1. sessions に新しいセッション row を INSERT
-    const ret3 = await conn.query(`insert into sessions (user_id, expires_at) values ($1, $2) returning id`, [id, sessionExpiresAt]);
+    const ret3 = await conn.query(`insert into sessions (user_id, expires_at) values ($1, $2) returning id`, [user.id, sessionExpiresAt]);
     if (ret3.rowCount === 0) {
       return res.status(500).json({ message: 'Internal Server Error' });
     }
@@ -170,8 +262,8 @@ authRouter.post('/api/auth/login', async (req, res) => {
     const accessTokenHash = await bcrypt.hash(accessToken, saltRounds);
     const refreshToken = crypto.randomBytes(32).toString('hex');
     const refreshTokenHash = await bcrypt.hash(refreshToken, saltRounds);
-    const ret4 = await conn.query(`insert into access_tokens (session_id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)`, [sessionId, id, accessTokenHash, accessExpiresAt]);
-    const ret5 = await conn.query(`insert into refresh_tokens (session_id, user_id, token_hash, rotation_counter, expires_at) values ($1, $2, $3, 0, $4)`, [sessionId, id, refreshTokenHash, refreshExpiresAt]);
+    const ret4 = await conn.query(`insert into access_tokens (session_id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)`, [sessionId, user.id, accessTokenHash, accessExpiresAt]);
+    const ret5 = await conn.query(`insert into refresh_tokens (session_id, user_id, token_hash, rotation_counter, expires_at) values ($1, $2, $3, 0, $4)`, [sessionId, user.id, refreshTokenHash, refreshExpiresAt]);
 
     // 3. session_id を HttpOnly Cookie にセット
     res.cookie('session_id', sessionId, {
