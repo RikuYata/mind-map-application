@@ -1,80 +1,21 @@
 import express, { NextFunction } from 'express';
-import crypto from 'crypto'
-
-const isProduction = process.env.NODE_ENV === 'production'
-
-import { ConnectToDatabase } from '../dataaccess/connection';
+import crypto from 'crypto';
 import { Client } from 'pg';
 
-export const authRouter = express.Router();
+import { ConnectToDatabase } from '../dataaccess/connection';
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 const bcrypt = require('bcrypt');
 const saltRounds = 12;
-
 const cookieParser = require('cookie-parser');
 
-const allowedOrigins = new Set(
-  [
-    'http://localhost:5173',
-    'http://localhost:3000',
-  ]
-);
+export const authRouter = express.Router();
 
-const validateBrowserOrigin = (req: any, res: any, next: any) => {
-  const origin = req.get('origin');
-  const referer = req.get('referer');
-
-  const candidate = origin ?? referer;
-
-  if (!candidate) {
-    // ブラウザが Origin を送らない場合は、API クライアント側で明示的に扱う
-    return res.status(403).json({ message: 'Invalid origin' });
-  }
-
-  try {
-    const url = new URL(candidate);
-    if (!allowedOrigins.has(url.origin)) {
-      return res.status(403).json({ message: 'Invalid origin' });
-    }
-
-    return next();
-  } catch {
-    return res.status(403).json({ message: 'Invalid origin' });
-  }
-};
-
-const csrfProtection = (
-  req: any,
-  res: any,
-  next: any
-) => {
-  // GET/HEAD/OPTIONSは通常CSRF対象外
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    return next();
-  }
-
-  // req.cookieについて
-  // https://expressjs.com/en/5x/api/request/#reqcookies
-  const cookieToken = req.cookies?.csrf_token;
-  const headerToken = req.get('x-csrf-token');
-
-  if (typeof cookieToken !== 'string' || typeof headerToken !== 'string') {
-    return res.status(403).json({ message: 'Invalid CSRF token' });
-  }
-
-  // crypto.timingSafeEqual(a, b)について
-  // 攻撃者はパスワード比較のわずかなタイミングの違いからパスワードを特定する。それを防ぐ
-  // https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b
-  const cookieBuf = Buffer.from(cookieToken);
-  const headerBuf = Buffer.from(headerToken);
-  if (cookieBuf.length !== headerBuf.length || !crypto.timingSafeEqual(cookieBuf, headerBuf)) {
-    return res.status(403).json({ message: 'Invalid CSRF token' });
-  }
-
-  return next();
-
-
-}
+const allowedOrigins = new Set([
+  'http://localhost:5173',
+  'http://localhost:3000',
+]);
 
 // Eメール正規化の例
 // " User@example.com " → "user@example.com"
@@ -112,9 +53,71 @@ const validatePassword = (value: unknown): string | null => {
   return null;
 };
 
+const validateBrowserOrigin = (req: any, res: any, next: any) => {
+  const origin = req.get('origin');
+  const referer = req.get('referer');
+
+  const candidate = origin ?? referer;
+
+  if (!candidate) {
+    // ブラウザが Origin を送らない場合は、API クライアント側で明示的に扱う
+    return res.status(403).json({ message: 'Invalid origin' });
+  }
+
+  try {
+    const url = new URL(candidate);
+    if (!allowedOrigins.has(url.origin)) {
+      return res.status(403).json({ message: 'Invalid origin' });
+    }
+
+    return next();
+  } catch {
+    return res.status(403).json({ message: 'Invalid origin' });
+  }
+};
+
+const requireAuthSession = async (req: any, res: any, next: NextFunction) => {
+  const sessionId = req.cookies?.session_id;
+  if (!sessionId) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  return next();
+};
+
+const csrfProtection = (
+  req: any,
+  res: any,
+  next: any
+) => {
+  // GET/HEAD/OPTIONSは通常CSRF対象外
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return next();
+  }
+
+  // req.cookieについて
+  // https://expressjs.com/en/5x/api/request/#reqcookies
+  const cookieToken = req.cookies?.csrf_token;
+  const headerToken = req.get('x-csrf-token');
+
+  if (typeof cookieToken !== 'string' || typeof headerToken !== 'string') {
+    return res.status(403).json({ message: 'Invalid CSRF token' });
+  }
+
+  // crypto.timingSafeEqual(a, b)について
+  // 攻撃者はパスワード比較のわずかなタイミングの違いからパスワードを特定する。それを防ぐ
+  // https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b
+  const cookieBuf = Buffer.from(cookieToken);
+  const headerBuf = Buffer.from(headerToken);
+  if (cookieBuf.length !== headerBuf.length || !crypto.timingSafeEqual(cookieBuf, headerBuf)) {
+    return res.status(403).json({ message: 'Invalid CSRF token' });
+  }
+
+  return next();
+};
 
 authRouter.use(cookieParser);
-authRouter.use(csrfProtection);
+
 // Origin/Referer検証
 // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Origin
 // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Referer
@@ -171,8 +174,6 @@ authRouter.post('/api/auth/register', async (req, res) => {
       conn.end();
     }
   }
-
-
 });
 
 authRouter.post('/api/auth/login', async (req, res) => {
@@ -218,7 +219,7 @@ authRouter.post('/api/auth/login', async (req, res) => {
         // 5回失敗でアカウントロック
         const now = new Date();
         const ret2 = await conn.query(`update users set failed_login_count = $1, locked_until = $2 where email = $3`, [nextFailedCount, new Date(now.getTime() + 15 * 60 * 1000), normalizedEmail]);
-        return res.status(423).json({ message: 'account is temporarily locked' })
+        return res.status(423).json({ message: 'account is temporarily locked' });
       }
       const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, normalizedEmail]);
       return res.status(401).json({ message: 'password is incorrect' });
@@ -245,14 +246,16 @@ authRouter.post('/api/auth/login', async (req, res) => {
     // - CSRF トークンと Cookie の管理を安全に行いたい
 
     // セッション情報を作成する
+    // セッション情報をそのままブラウザ側で使用するため、DBが自動生成した連番のIDを使うのは危険。
+    // そのため明示的に生成したランダムなidを使用する
+    const sessionId = crypto.randomBytes(32).toString('hex');
     // 7日
     const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     // 1. sessions に新しいセッション row を INSERT
-    const ret3 = await conn.query(`insert into sessions (user_id, expires_at) values ($1, $2) returning id`, [user.id, sessionExpiresAt]);
+    const ret3 = await conn.query(`insert into sessions (id, user_id, expires_at) values ($1, $2, $3) returning id`, [sessionId, user.id, sessionExpiresAt]);
     if (ret3.rowCount === 0) {
       return res.status(500).json({ message: 'Internal Server Error' });
     }
-    const sessionId = ret3.rows[0].id;
     // 2. access_tokens と refresh_tokens を INSERT
     // 15分
     const accessExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
@@ -299,8 +302,6 @@ authRouter.post('/api/auth/login', async (req, res) => {
     });
 
     return res.status(200).json({ message: 'login successful' });
-
-
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: 'Internal Server Error' });
@@ -310,6 +311,12 @@ authRouter.post('/api/auth/login', async (req, res) => {
     }
   }
 });
+
+//
+// ⚠️ ここから先が認証済み
+//
+authRouter.use(requireAuthSession);
+authRouter.use(csrfProtection);
 
 authRouter.post('/api/auth/logout', async (req, res) => {
   console.log('TODO: /api/auth/logout is not implemented yet');

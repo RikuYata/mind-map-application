@@ -76,6 +76,7 @@
   - 防御を多層化するため、`Origin` / `Referer` の検証も併用する。
 8. トークン発行は「平文は URL/HTTP Cookie に保持し、DB にはハッシュを保存する」方式を採用する。
   - すべてのトークン値は `crypto.randomBytes(32).toString('hex')` などの暗号学的に安全な乱数で生成する。
+  - `session_id` は DB の自動採番の連番ではなく、サーバー側で明示的に生成したランダムな文字列を使い、`sessions.id` に保存する。
   - 生成後、DB には `token_hash` のみを保存し、平文のトークン文字列はレスポンスに出力しない。
   - 生成した生トークンは `Set-Cookie` でブラウザへ返す。`access_token` は `HttpOnly` Cookie、`session_id` も同じく `HttpOnly` Cookie とする。
   - Cookie の有効期限は `access_token` 15 分、`session_id` 7 日、`csrf_token` は短命（例: 1 時間）とする。
@@ -88,15 +89,16 @@
 ### Concrete issuance flow
 - ログイン成功時の実装順序は以下の通りとする。
   1. `users` からユーザーを取得し、`password_hash` を `bcrypt.compare()` で検証する。
-  2. `sessions` に新規 row を INSERT し、`session_id` を取得する。
-  3. `access_token` を生成し、`bcrypt.hash(rawToken, 12)` で `token_hash` を作る。
-  4. `access_tokens` に `session_id` / `user_id` / `token_hash` / `expires_at` を INSERT する。
-  5. `refresh_token` を生成し、`bcrypt.hash(rawToken, 12)` で `token_hash` を作る。
-  6. `refresh_tokens` に `session_id` / `user_id` / `token_hash` / `rotation_counter = 0` / `expires_at` を INSERT する。
-  7. `res.cookie('session_id', sessionId, { httpOnly: true, secure: true, sameSite: 'lax' })` を設定する。
-  8. `res.cookie('access_token', rawAccessToken, { httpOnly: true, secure: true, sameSite: 'lax' })` を設定する。
-  9. `res.cookie('csrf_token', csrfToken, { httpOnly: false, secure: true, sameSite: 'lax' })` を設定する。
-  10. 200 または 201 のレスポンスを返す。
+  2. `session_id` をサーバー側で明示的に生成する（例: `crypto.randomBytes(32).toString('hex')`）。
+  3. `sessions` に `id = session_id`, `user_id`, `expires_at` を INSERT する。`sessions.id` は `SERIAL` 連番ではなく、ランダムな opaque な識別子を使う。
+  4. `access_token` を生成し、`bcrypt.hash(rawToken, 12)` で `token_hash` を作る。
+  5. `access_tokens` に `session_id` / `user_id` / `token_hash` / `expires_at` を INSERT する。
+  6. `refresh_token` を生成し、`bcrypt.hash(rawToken, 12)` で `token_hash` を作る。
+  7. `refresh_tokens` に `session_id` / `user_id` / `token_hash` / `rotation_counter = 0` / `expires_at` を INSERT する。
+  8. `res.cookie('session_id', sessionId, { httpOnly: true, secure: true, sameSite: 'lax' })` を設定する。
+  9. `res.cookie('access_token', rawAccessToken, { httpOnly: true, secure: true, sameSite: 'lax' })` を設定する。
+  10. `res.cookie('csrf_token', csrfToken, { httpOnly: false, secure: true, sameSite: 'lax' })` を設定する。
+  11. 200 または 201 のレスポンスを返す。
 
 ### Refresh rotation flow
 - `POST /api/auth/session/refresh` の実装は以下の手順とする。
@@ -124,6 +126,7 @@
 
 ### Implementation note
 - この設計により、認証情報の「秘密」部分と「ID」部分を分割し、平文トークンの漏えいを抑えながら Cookie ベースのブラウザ認証を安全に行う。
+- `session_id` は `SERIAL` の連番をそのまま Cookie に入れるのではなく、`crypto.randomBytes` などで生成したランダムな opaque な識別子を使う。DB の `sessions.id` はこの値を保持するため、`TEXT` または `UUID` ベースのキーを採用する。
 - 例えば、`access_token` はブラウザに保持するが、DB にはハッシュのみ保存するので、DB 漏えい時でも直接のトークン復元が困難になる。
 - 実装での主要なライブラリは `crypto` と `bcrypt` を用い、Express の `res.cookie()` と `req.cookies` により Cookie を管理する。
 
@@ -166,7 +169,7 @@
     - created_at
     - updated_at
   - sessions: セッション情報（AT/RT を束ねる親エンティティ）
-    - id
+    - id（ランダムなセッション ID、連番ではない）
     - user_id
     - expires_at（リフレッシュトークンの有効期限に合わせる、7日）
     - created_at

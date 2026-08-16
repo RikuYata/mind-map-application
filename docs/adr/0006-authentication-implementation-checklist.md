@@ -42,7 +42,8 @@
 ## Required implementation checklist
 
 ### A. ログイン / セッション初期化
-- [x] ログイン成功時に session_id を作成し、sessions テーブルへ保存する
+- [x] ログイン成功時に session_id をサーバー側で明示的に生成し、sessions テーブルへ保存する
+- [x] session_id は DB の連番 ID をそのまま使わず、ランダムな opaque な文字列を使用する
 - [x] session_id に 7 日の expires_at を設定する
 - [x] access_token を生成し、access_tokens テーブルへ token_hash を保存する
 - [x] access_token の有効期限は 15 分とする
