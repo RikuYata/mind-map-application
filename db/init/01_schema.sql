@@ -35,30 +35,33 @@ CREATE TABLE sessions (
   expires_at                 TIMESTAMPTZ NOT NULL,
   revoked_at                 TIMESTAMPTZ,
   created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (id, user_id),
   CHECK (session_version >= 1)
 );
 
 CREATE TABLE access_tokens (
   id                         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  session_id                 TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-  user_id                    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  session_id                 TEXT NOT NULL,
+  user_id                    TEXT NOT NULL,
   token_hash                 TEXT NOT NULL UNIQUE,
   expires_at                 TIMESTAMPTZ NOT NULL,
   revoked_at                 TIMESTAMPTZ,
-  created_at                 TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (session_id, user_id) REFERENCES sessions(id, user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE refresh_tokens (
   id                         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  session_id                 TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-  user_id                    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  session_id                 TEXT NOT NULL,
+  user_id                    TEXT NOT NULL,
   token_hash                 TEXT NOT NULL UNIQUE,
   rotation_counter           INTEGER NOT NULL DEFAULT 0,
   expires_at                 TIMESTAMPTZ NOT NULL,
   revoked_at                 TIMESTAMPTZ,
   replaced_by_token_hash     TEXT,
   created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
-  last_used_at               TIMESTAMPTZ
+  last_used_at               TIMESTAMPTZ,
+  FOREIGN KEY (session_id, user_id) REFERENCES sessions(id, user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE mind_maps (
