@@ -2,6 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-08-08
+- Last updated: 2026-08-16
 
 ## Context
 - 現在のアプリケーションは、マインドマップの CRUD API を提供しているが、認証・認可の仕組みを持たない。
@@ -46,19 +47,26 @@
    - 所有者判定は mind_maps.owner_id を基準に行う。
   - owner_id は新規作成時に必ず作成者の user_id を設定する。
   - 既存データの backfill は行わず、リリース前の既存マップは削除して再作成する。
-3. OAuth2/OIDC は将来拡張候補とする。
+3. 認証と認可の責務を分離する。
+   - `requireAuthSession` は「Cookie の有無を確認する門番」だけを担当する。
+   - `requireValidSession` は `session_id` と `access_token` を検証し、DB に保存された `sessions` / `access_tokens` と照合して有効なセッションかを確認する。
+   - `sessions.user_id` と `access_tokens.user_id` の整合性は DB 制約で担保し、認証ミドルウェアは `session_id` と `access_token` の有効性確認に集中する。
+   - `req.user = { id: user_id }` を設定し、失敗時には `401 Unauthorized` を返す。
+   - 所有者判定は `requireMindMapOwner` / `requireNodeOwner` のような別ミドルウェアで行い、`403 Forbidden` / `404 Not Found` を返す。
+   - ここでいう「認可」は、セッションとトークンの妥当性確認を含む認証的な検証と、リソース所有者判定を分離して扱う。
+4. OAuth2/OIDC は将来拡張候補とする。
    - MVP ではセッションベースを採用し、将来 OAuth2/OIDC へ移行する想定とする。
    - すでに外部 IdP を使う前提がある場合や、SaaS/マルチクライアント展開を見据える場合に再検討する。
-4. モバイルクライアント対応は将来拡張とする。
+5. モバイルクライアント対応は将来拡張とする。
    - MVP ではブラウザ向けのセッションベース認証を優先し、モバイル向けの追加要件は後続で検討する。
-5. パスワードリセット方式は以下で確定する。
+6. パスワードリセット方式は以下で確定する。
   - リセット要求時にメールで再設定リンクを送信する。
   - リセットトークンの有効期限は発行から 30 分とする。
   - 再発行はユーザー操作（再リクエスト）でのみ行う。
   - 再発行時は既存の未使用トークンを失効させ、同時に有効なトークンは 1 つに限定する。
   - 同一トークンの検証失敗が 5 回に達したら当該トークンを失効させ、再発行を必須とする。
   - 再発行 API にはレート制限（例: 同一アカウントの短時間連続発行制限）を適用する。
-6. セッション更新方式はアクセストークン + リフレッシュトークン形式を採用する。
+7. セッション更新方式はアクセストークン + リフレッシュトークン形式を採用する。
   - アクセストークンは短命で、API 認証に利用する。
   - リフレッシュトークンは長寿で、セッション更新に利用する。
   - アクセストークンの有効期限は 15 分、リフレッシュトークンの有効期限は 7 日とする。
@@ -70,11 +78,13 @@
   - パスワード変更時は全端末のセッションを即時失効させる。
   - 権限変更時は全端末のセッションを即時失効させる。
   - 即時失効は、既発行アクセストークンを含めて次回リクエストから認証を拒否できる方式（例: セッション版数/認証版数の不一致判定）で実現する。
-7. CSRF 対策は SameSite のみではなくトークンベースを併用する。
-  - Cookie には `SameSite` / `Secure` / `HttpOnly` を設定する。
-  - 状態変更系エンドポイント（POST / PUT / PATCH / DELETE）では CSRF トークン検証を必須とする。
-  - 防御を多層化するため、`Origin` / `Referer` の検証も併用する。
-8. トークン発行は「平文は URL/HTTP Cookie に保持し、DB にはハッシュを保存する」方式を採用する。
+8. CSRF 対策は SameSite だけに依存せず、Origin / Referer とトークンベースを組み合わせる。
+  - `Origin` / `Referer` の検証はすべての API リクエストに対して基本適用する。
+  - 運用上の事情で例外が必要になった場合は、個別の API ごとに明示した上で見直す。
+  - CSRF トークン検証は認証済みセッションを持つ状態変更 API に対してのみ適用する。
+  - ログイン時にも CSRF 対策は必須とし、`Origin` / `Referer` の検証と `SameSite` を前提にする。
+  - ただし、ログイン前は CSRF トークンを発行していないため、ダブルサブミット方式の検証は適用しない。
+9. トークン発行は「平文は URL/HTTP Cookie に保持し、DB にはハッシュを保存する」方式を採用する。
   - すべてのトークン値は `crypto.randomBytes(32).toString('hex')` などの暗号学的に安全な乱数で生成する。
   - `session_id` は DB の自動採番の連番ではなく、サーバー側で明示的に生成したランダムな文字列を使い、`sessions.id` に保存する。
   - 生成後、DB には `token_hash` のみを保存し、平文のトークン文字列はレスポンスに出力しない。
@@ -82,6 +92,7 @@
   - Cookie の有効期限は `access_token` 15 分、`session_id` 7 日、`csrf_token` は短命（例: 1 時間）とする。
   - API 認証時は Cookie に入った生トークンを取り出し、対応する `token_hash` を `bcrypt.compare()` で比較して有効性を確認する。
   - `session_id` の検証は `sessions` テーブルを参照し、`expires_at` と `revoked_at` のチェックを行う。
+  - `sessions.id` と `sessions.user_id` の組み合わせには一意制約を持たせ、`access_tokens` と `refresh_tokens` は `(session_id, user_id)` の複合 FK で `sessions(id, user_id)` を参照する。これにより、セッションとトークンの user_id のズレを DB レベルで防ぐ。
   - `access_tokens` / `refresh_tokens` は `expires_at` で失効し、`revoked_at` があるものは認証失敗として扱う。
   - `refresh_token` はローテーション方式で更新し、古い token は `revoked_at` を設定して再利用不可とする。
   - 「同一ユーザーの同時有効セッション数 5 未満」制約は、認証時に `sessions` の件数を確認して超過時に最も古いセッションを失効させてから新規セッションを作成する。
@@ -112,17 +123,23 @@
   8. 失敗時は `401` を返し、異常検知時は該当セッションを失効させる。
 
 ### Middleware-level validation
-- 認証ミドルウェアは以下を行う。
+- `requireAuthSession` は以下を行う。
+  - Cookie に `session_id` と `access_token` があるかを確認する。
+  - どちらかが欠落していれば `401 Unauthorized` を返す。
+  - ここでは DB 参照やトークン照合はせず、アクセスの入口判定に専念する。
+- `requireValidSession` は以下を行う。
   - Cookie から `session_id` と `access_token` を取得する。
-  - `sessions` で `session_id` の存在と有効期限を確認する。
-  - `access_tokens` で `session_id` に紐づく最新 token を確認する。
+  - `sessions` と `access_tokens` を `JOIN` し、`a.session_id = s.id AND a.user_id = s.user_id` を満たす有効な row を検索する。
+  - `sessions.revoked_at IS NULL` / `sessions.expires_at > NOW()` / `access_tokens.revoked_at IS NULL` / `access_tokens.expires_at > NOW()` を確認する。
   - `bcrypt.compare(rawAccessToken, storedHash)` により一致を確認する。
   - `req.user = { id: user_id }` を設定する。
   - 失敗時は `401 Unauthorized` を返す。
-- 認可ミドルウェアは以下を行う。
+- `requireMindMapOwner` / `requireNodeOwner` は以下を行う。
   - `mind_maps` または `nodes` の対象 ID を解決する。
-  - `owner_id` を比較し、異なれば `403 Forbidden` を返す。
   - 対象が存在しない場合は `404 Not Found` を返す。
+  - `owner_id` を比較し、異なれば `403 Forbidden` を返す。
+  - こちらはリソース所有者認可であり、session / token 検証とは別の責務として扱う。
+- 実装上の原則: `requireAuthSession` は「門番」、`requireValidSession` は「セッション認証」、`requireMindMapOwner` は「リソース認可」で責務を分離する。
 
 ### Implementation note
 - この設計により、認証情報の「秘密」部分と「ID」部分を分割し、平文トークンの漏えいを抑えながら Cookie ベースのブラウザ認証を安全に行う。
@@ -191,17 +208,24 @@
   - 認証済みだが所有者でない場合は 403 を返す
   - 対象リソースが存在しない場合は 404 を返す
 - 追加予定の認証関連データ構造:
+  - sessions: セッション情報
+    - id
+    - user_id
+    - expires_at
+    - revoked_at
+    - UNIQUE (id, user_id)
   - access_tokens: アクセストークンの発行情報
     - id
-    - session_id（FK → sessions.id）
+    - session_id
     - user_id
     - token_hash
     - expires_at
     - revoked_at
     - created_at
+    - FOREIGN KEY (session_id, user_id) REFERENCES sessions(id, user_id)
   - refresh_tokens: リフレッシュトークンの発行情報
     - id
-    - session_id（FK → sessions.id）
+    - session_id
     - user_id
     - token_hash
     - rotation_counter
@@ -210,6 +234,7 @@
     - replaced_by_token_hash
     - created_at
     - last_used_at
+    - FOREIGN KEY (session_id, user_id) REFERENCES sessions(id, user_id)
 
 ## TODO
 - [x] users / sessions / access_tokens / refresh_tokens / mind_maps.owner_id の DB スキーマを追加する

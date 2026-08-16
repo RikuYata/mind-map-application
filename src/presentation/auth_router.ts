@@ -79,10 +79,60 @@ const validateBrowserOrigin = (req: any, res: any, next: any) => {
 const requireAuthSession = async (req: any, res: any, next: NextFunction) => {
   const sessionId = req.cookies?.session_id;
   if (!sessionId) {
+    // 401は認証情報が不足している場合に返すステータスコード
+    // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Status/401
     return res.status(401).json({ message: 'Unauthorized' });
   }
 
   return next();
+};
+
+const requireValidSession = async (req: any, res: any, next: NextFunction) => {
+  const sessionId = req.cookies?.session_id;
+  const accessToken = req.cookies?.access_token;
+
+  if (!sessionId || !accessToken) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  let conn: Client | null = null;
+  try {
+    conn = await ConnectToDatabase();
+    const query = await conn.query(
+      `SELECT s.user_id, a.token_hash, a.expires_at, a.revoked_at
+       FROM sessions s
+       JOIN access_tokens a
+         ON a.session_id = s.id
+        AND a.user_id = s.user_id
+       WHERE s.id = $1
+         AND s.revoked_at IS NULL
+         AND s.expires_at > NOW()
+         AND a.revoked_at IS NULL
+         AND a.expires_at > NOW()
+       LIMIT 1`,
+      [sessionId]
+    );
+
+    if (query.rowCount === 0) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const accessTokenRow = query.rows[0];
+    const isTokenValid = await bcrypt.compare(accessToken, accessTokenRow.token_hash);
+    if (!isTokenValid) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    req.user = { id: accessTokenRow.user_id };
+    return next();
+  } catch (error) {
+    console.error(error);
+    return res.status(401).json({ message: 'Unauthorized' });
+  } finally {
+    if (conn) {
+      await conn.end();
+    }
+  }
 };
 
 const csrfProtection = (
@@ -316,6 +366,7 @@ authRouter.post('/api/auth/login', async (req, res) => {
 // ⚠️ ここから先が認証済み
 //
 authRouter.use(requireAuthSession);
+authRouter.use(requireValidSession);
 authRouter.use(csrfProtection);
 
 authRouter.post('/api/auth/logout', async (req, res) => {

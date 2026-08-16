@@ -57,20 +57,21 @@
 - [ ] ロック時は 423 または 401 の扱いを明文化する
 
 ### B. CSRF 対策
-- [ ] POST / PUT / PATCH / DELETE に対して CSRF 検証を必須とする
-- [ ] Cookie の csrf_token と request header の X-CSRF-Token を比較する
-- [ ] 一致しない場合は 403 を返す
-- [ ] Origin / Referer を検証し、正規ドメイン以外を拒否する
-- [ ] SameSite だけに依存しない
-- [ ] ログイン API 自体は CSRF 脆弱性を避けるため、認証用の制限を明文化する
+- [x] Origin / Referer をすべての API リクエストに対して検証する
+- [x] 運用上の例外が必要な場合は、個別 API ごとに明示したうえで許可する
+- [x] CSRF トークン検証はログイン後の認証済み状態変更 API に対してのみ適用する
+- [x] Cookie の csrf_token と request header の X-CSRF-Token を比較する
+- [x] 一致しない場合は 403 を返す
+- [x] SameSite だけに依存しない
+- [x] ログイン API は CSRF トークン未発行の前提のため、Origin / Referer と SameSite による防御を必須とする
 
 ### C. 認証ミドルウェア
-- [ ] Cookie から session_id と access_token を取得する
-- [ ] sessions で session_id の存在と expires_at / revoked_at を確認する
-- [ ] access_tokens で対応する最新 token を取得する
-- [ ] bcrypt.compare(rawAccessToken, token_hash) で一致確認する
-- [ ] 検証に失敗した場合は 401 を返す
-- [ ] req.user = { id: user_id } を設定する
+- [x] Cookie から session_id と access_token を取得する
+- [x] sessions で session_id の存在と expires_at / revoked_at を確認する
+- [x] access_tokens で対応する最新 token を取得する
+- [x] bcrypt.compare(rawAccessToken, token_hash) で一致確認する
+- [x] 検証に失敗した場合は 401 を返す
+- [x] req.user = { id: user_id } を設定する
 
 ### D. 認可ミドルウェア
 - [ ] mind_maps / nodes の対象 id を解決する
