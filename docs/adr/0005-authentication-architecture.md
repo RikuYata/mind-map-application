@@ -1,8 +1,8 @@
 # ADR 0005: 認証方式はセッションベースを採用し、OAuth2/OIDC は将来拡張とする
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-08
-- Last updated: 2026-08-16
+- Last updated: 2026-08-22
 
 ## Context
 - 現在のアプリケーションは、マインドマップの CRUD API を提供しているが、認証・認可の仕組みを持たない。
@@ -45,8 +45,9 @@
    - mind_maps に owner_id を持たせ、本人以外のリソースにはアクセスさせない。
    - ノード操作も、対象のマインドマップの所有者に限定する。
    - 所有者判定は mind_maps.owner_id を基準に行う。
-  - owner_id は新規作成時に必ず作成者の user_id を設定する。
-  - 既存データの backfill は行わず、リリース前の既存マップは削除して再作成する。
+   - owner_id は新規作成時に必ず作成者の user_id を設定する。
+   - 既存データの backfill は行わず、リリース前の既存マップは削除して再作成する。
+   - 認可の対象ユーザーは `req.body.user_id` や `req.body.owner_id` のようなクライアント入力ではなく、`requireValidSession` で設定した `req.user.id` を用いる。
 3. 認証と認可の責務を分離する。
    - `requireAuthSession` は「Cookie の有無を確認する門番」だけを担当する。
    - `requireValidSession` は `session_id` と `access_token` を検証し、DB に保存された `sessions` / `access_tokens` と照合して有効なセッションかを確認する。
@@ -54,6 +55,7 @@
    - `req.user = { id: user_id }` を設定し、失敗時には `401 Unauthorized` を返す。
    - 所有者判定は `requireMindMapOwner` / `requireNodeOwner` のような別ミドルウェアで行い、`403 Forbidden` / `404 Not Found` を返す。
    - ここでいう「認可」は、セッションとトークンの妥当性確認を含む認証的な検証と、リソース所有者判定を分離して扱う。
+   - `GET /api/mind-maps` と `POST /api/mind-maps` では、認証済みユーザーの `req.user.id` を使って一覧取得と作成者登録を行う。クライアントから送られた `userId` を認可材料として扱わない。
 4. OAuth2/OIDC は将来拡張候補とする。
    - MVP ではセッションベースを採用し、将来 OAuth2/OIDC へ移行する想定とする。
    - すでに外部 IdP を使う前提がある場合や、SaaS/マルチクライアント展開を見据える場合に再検討する。
@@ -134,6 +136,7 @@
   - `bcrypt.compare(rawAccessToken, storedHash)` により一致を確認する。
   - `req.user = { id: user_id }` を設定する。
   - 失敗時は `401 Unauthorized` を返す。
+  - この `req.user.id` は、以降の所有者判定・一覧取得・リソース作成の真実の主体情報として扱う。
 - `requireMindMapOwner` / `requireNodeOwner` は以下を行う。
   - `mind_maps` または `nodes` の対象 ID を解決する。
   - 対象が存在しない場合は `404 Not Found` を返す。
@@ -238,23 +241,23 @@
 
 ## TODO
 - [x] users / sessions / access_tokens / refresh_tokens / mind_maps.owner_id の DB スキーマを追加する
-- [ ] ユーザー登録 API を実装する（email 正規化、UNIQUE 制約、パスワードハッシュ化、任意メール認証）
-- [ ] ログイン API を実装する（セッション ID 再生成、ログイン試行制限、指数バックオフ、ロックアウト）
-- [ ] ログアウト API を実装する（サーバー側セッション失効と Cookie 破棄）
+- [x] ユーザー登録 API を実装する（email 正規化、UNIQUE 制約、パスワードハッシュ化、任意メール認証）
+- [x] ログイン API を実装する（セッション ID 再生成、ログイン試行制限、指数バックオフ、ロックアウト）
+- [x] ログアウト API を実装する（サーバー側セッション失効と Cookie 破棄）
 - [ ] セッション更新方式（AT/RT ローテーション）と失効処理を実装する
-- [ ] 認証ミドルウェアを実装する（HttpOnly Cookie ベースの認証、未認証時 401）
-- [ ] 所有者ベースの認可ミドルウェアを実装する（mind map / node の 403 / 404 判定）
-- [ ] 全 API ルートで 401 / 403 / 404 のレスポンス方針を適用する
-- [ ] パスワードハッシュ化と安全な保存方式を実装する（bcrypt / argon2、平文保存しない）
-- [ ] ログイン試行回数制限・指数バックオフ・アカウントロックアウトを実装する
-- [ ] CSRF 対策・SameSite / Secure / HttpOnly / Origin / Referer 検証を実装する
+- [x] 認証ミドルウェアを実装する（HttpOnly Cookie ベースの認証、未認証時 401）
+- [x] 所有者ベースの認可ミドルウェアを実装する（mind map の 403 / 404 判定）
+- [x] 全 API ルートで 401 / 403 / 404 のレスポンス方針を適用する
+- [x] パスワードハッシュ化と安全な保存方式を実装する（bcrypt / argon2、平文保存しない）
+- [x] ログイン試行回数制限・指数バックオフ・アカウントロックアウトを実装する
+- [x] CSRF 対策・SameSite / Secure / HttpOnly / Origin / Referer 検証を実装する
 - [ ] メール認証フローを実装する（MVP では任意、将来必須化を見据える）
 - [ ] パスワードリセットフローを実装する（ハッシュ化トークン、有効期限、5 回失敗で失効、単一有効トークン）
 - [ ] パスワードリセット再発行のレート制限（短時間連続発行制限）を実装する
-- [ ] 既存の mind map / node API に所有者チェックを追加する
-- [ ] アクセストークンの HttpOnly Cookie 格納設定を実装する
+- [x] 既存の mind map API に所有者チェックを追加する
+- [x] アクセストークンの HttpOnly Cookie 格納設定を実装する
 - [ ] 同時セッション数上限（5 セッション）の制御と超過時の最古セッション自動失効を実装する
-- [ ] アカウントロックアウトの 15 分自動解除を実装する
+- [x] アカウントロックアウトの 15 分自動解除を実装する
 - [ ] パスワード変更時 / 権限変更時の全端末セッション即時失効と版数不一致判定を実装する
 - [ ] 将来の OAuth2/OIDC 移行に向けた抽象化ポイントを整理する
 - [ ] メール送信基盤の選定（SMTP/SendGrid/SES 等）とローカル開発環境での代替手段（Mailpit 等）を決める

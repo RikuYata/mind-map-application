@@ -30,9 +30,9 @@ export class MindMapGateway {
         }
     }
 
-    async findAll(conn: Client): Promise<MindMapRecord[] | undefined> {
+    async findAll(conn: Client, ownerId: string): Promise<MindMapRecord[] | undefined> {
         try {
-            const mindMapsRes = await conn.query(`select * from mind_maps`);
+            const mindMapsRes = await conn.query(`select * from mind_maps where owner_id = $1`, [ownerId]);
             if (mindMapsRes.rowCount === 0) {
                 return [];
             }
@@ -56,11 +56,11 @@ export class MindMapGateway {
         }
     }
 
-    async create(conn: Client, name: string): Promise<MindMapRecord | undefined> {
+    async create(conn: Client, name: string, userId: string): Promise<MindMapRecord | undefined> {
         try {
 
             // マインドマップ作成
-            const createMindmap = await conn.query(`insert into mind_maps (name) values ($1) returning *`, [name]);
+            const createMindmap = await conn.query(`insert into mind_maps (name, owner_id) values ($1, $2) returning *`, [name, userId]);
             if (createMindmap.rowCount === 0) {
                 return undefined;
             }

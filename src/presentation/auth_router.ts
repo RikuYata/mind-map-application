@@ -76,7 +76,7 @@ const validateBrowserOrigin = (req: any, res: any, next: any) => {
   }
 };
 
-const requireAuthSession = async (req: any, res: any, next: NextFunction) => {
+export const requireAuthSession = async (req: any, res: any, next: NextFunction) => {
   const sessionId = req.cookies?.session_id;
   if (!sessionId) {
     // 401は認証情報が不足している場合に返すステータスコード
@@ -87,7 +87,7 @@ const requireAuthSession = async (req: any, res: any, next: NextFunction) => {
   return next();
 };
 
-const requireValidSession = async (req: any, res: any, next: NextFunction) => {
+export const requireValidSession = async (req: any, res: any, next: NextFunction) => {
   const sessionId = req.cookies?.session_id;
   const accessToken = req.cookies?.access_token;
 

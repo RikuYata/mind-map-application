@@ -1,7 +1,8 @@
 # ADR 0006: 認証実装の未対応項目と完了チェックリストを明文化する
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-08-14
+- Last updated: 2026-08-22
 
 ## Context
 
@@ -54,7 +55,7 @@
 - [x] csrf_token は短命で、HttpOnly ではなくブラウザ JS から読める形にする
 - [x] 登録済みユーザーが存在しない場合は 401 を返す
 - [x] パスワード不一致時は 401 を返し、failed_login_count を更新する
-- [ ] ロック時は 423 または 401 の扱いを明文化する
+- [x] ロック時は 423 または 401 の扱いを明文化する
 
 ### B. CSRF 対策
 - [x] Origin / Referer をすべての API リクエストに対して検証する
@@ -74,11 +75,12 @@
 - [x] req.user = { id: user_id } を設定する
 
 ### D. 認可ミドルウェア
-- [ ] mind_maps / nodes の対象 id を解決する
-- [ ] owner_id の一致確認を行う
-- [ ] 認可失敗時は 403 を返す
-- [ ] 対象が存在しない場合は 404 を返す
+- [x] mind_maps の対象 id を解決する
+- [x] mind_maps.owner_id の一致確認を行う
+- [x] 認可失敗時は 403 を返す
+- [x] 対象が存在しない場合は 404 を返す
 - [ ] すべての状態変更 API と参照 API に対して default deny を適用する
+- [ ] nodes の owner_id ベース認可を同様に適用する
 
 ### E. セッション失効・ローテーション
 - [ ] logout API で session_id / access_token / refresh_token を失効させる
@@ -98,9 +100,9 @@
 - [ ] 同一アカウントの短時間連続発行をレート制限する
 
 ### G. HTTP レスポンスとエラー設計
-- [ ] 401 は未認証または認証失敗
-- [ ] 403 は認証済みだが権限がない
-- [ ] 404 は対象が存在しない
+- [x] 401 は未認証または認証失敗
+- [x] 403 は認証済みだが権限がない
+- [x] 404 は対象が存在しない
 - [ ] エラーオブジェクトそのものをレスポンスに出力しない
 - [ ] 内部エラーはサーバーログへ記録し、外部には固定メッセージのみ返す
 
@@ -108,7 +110,7 @@
 - [x] sessions, access_tokens, refresh_tokens の使い方が ADR と一致している
 - [x] revoked_at, replaced_by_token_hash, last_used_at などの監査項目が利用されている
 - [x] auth_version / session_version / revoked_session_version の概念が実際の実装と整合する
-- [ ] mind_maps.owner_id が新規作成時に必ず作成者の user_id を設定する
+- [x] mind_maps.owner_id が新規作成時に必ず作成者の user_id を設定する
 
 ## Consequences
 
