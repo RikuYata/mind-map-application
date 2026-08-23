@@ -166,7 +166,7 @@ const csrfProtection = (
   return next();
 };
 
-authRouter.use(cookieParser);
+authRouter.use(cookieParser());
 
 // Origin/Referer検証
 // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Origin
