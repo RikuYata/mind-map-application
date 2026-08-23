@@ -13,6 +13,10 @@
   - `0004-node-id-sync-race-and-delete-204-handling.md`
 - 0005: 認証方式はセッションベースを採用し、OAuth2/OIDC は将来拡張とする
   - `0005-authentication-architecture.md`
+- 0006: 認証実装の未対応項目と完了チェックリストを明文化する
+  - `0006-authentication-implementation-checklist.md`
+- 0007: 失効済み認証データは保持後に定期削除する
+  - `0007-authentication-data-retention.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。
