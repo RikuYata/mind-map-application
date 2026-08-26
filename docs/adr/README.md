@@ -17,6 +17,8 @@
   - `0006-authentication-implementation-checklist.md`
 - 0007: 失効済み認証データは保持後に定期削除する
   - `0007-authentication-data-retention.md`
+- 0008: 認証APIの例外処理とHTTPステータス設計
+  - `0008-authentication-error-handling.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。

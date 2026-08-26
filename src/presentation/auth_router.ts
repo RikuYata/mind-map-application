@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { Client } from 'pg';
 
 import { ConnectToDatabase } from '../dataaccess/connection';
+import { findPackageJSON } from 'module';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -366,18 +367,193 @@ authRouter.post('/api/auth/login', async (req, res) => {
 // ⚠️ ここから先が認証済み
 //
 authRouter.use(requireAuthSession);
-authRouter.use(requireValidSession);
 authRouter.use(csrfProtection);
 
-authRouter.post('/api/auth/logout', async (req, res) => {
-  console.log('TODO: /api/auth/logout is not implemented yet');
-  return res.status(501).json({ message: 'not implemented yet' });
+// アクセストークンのリフレッシュはアクセストークン失効後に行うため、アクセストークン検証前に処理する
+authRouter.post('/api/auth/session/refresh', async (req, res) => {
+  //   req.cookies.session_id と req.cookies.refresh_token を取得。どちらか欠けたら401。
+  if (!req.cookies.session_id || !req.cookies.refresh_token) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  // sessions と refresh_tokens をJOINし、session_id 一致・revoked_at IS NULL・expires_at > NOW() で照合（requireValidSessionのaccess_token版と同じパターン）。
+  let conn: Client | null = null;
+  try {
+    conn = await ConnectToDatabase();
+    const query = await conn.query(
+      `SELECT s.user_id, r.id AS refresh_token_id, r.token_hash, r.rotation_counter
+       FROM sessions s
+       JOIN refresh_tokens r
+         ON r.session_id = s.id
+        AND r.user_id = s.user_id
+       WHERE s.id = $1
+         AND s.revoked_at IS NULL
+         AND s.expires_at > NOW()
+         AND r.revoked_at IS NULL
+         AND r.expires_at > NOW()
+       LIMIT 1`,
+      [req.cookies.session_id]);
+
+    if (query.rowCount === 0) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const userId = query.rows[0].user_id;
+    const activeRefreshTokenId = query.rows[0].refresh_token_id;
+    const activeRefreshTokenHash = query.rows[0].token_hash;
+
+    // bcrypt.compare(rawRefreshToken, token_hash) で一致確認。
+    const isTokenValid = await bcrypt.compare(req.cookies.refresh_token, activeRefreshTokenHash);
+
+    // 現行の有効なrefresh_tokenと不一致 = ローテーション済みトークンの再利用（盗難の疑い）としてセッション全体を即失効する
+    if (!isTokenValid) {
+      try {
+        await conn.query('BEGIN');
+        await conn.query(`UPDATE sessions SET revoked_at = NOW() WHERE id = $1`, [req.cookies.session_id]);
+        await conn.query(`UPDATE access_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`, [req.cookies.session_id]);
+        await conn.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`, [req.cookies.session_id]);
+        await conn.query('COMMIT');
+      } catch (revokeError) {
+        await conn.query('ROLLBACK');
+        throw revokeError;
+      }
+
+      res.clearCookie('session_id', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
+      res.clearCookie('access_token', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
+      res.clearCookie('refresh_token', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
+      res.clearCookie('csrf_token', { path: '/', httpOnly: false, secure: isProduction, sameSite: 'lax' });
+
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    // 一致OKなら：
+    // 古いrefresh_tokenをrevoked_at = NOW()、replaced_by_token_hashに新ハッシュをセット。
+    // 新しいaccess_token・refresh_tokenを生成しbcrypt.hashでDB保存（rotation_counterをインクリメント）。
+    const nextRotationCounter = Number(query.rows[0].rotation_counter) + 1;
+
+    const newRefreshToken = crypto.randomBytes(32).toString('hex');
+    const newRefreshTokenHash = await bcrypt.hash(newRefreshToken, saltRounds);
+    const newAccessToken = crypto.randomBytes(32).toString('hex');
+    const newAccessTokenHash = await bcrypt.hash(newAccessToken, saltRounds);
+
+    const accessExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const refreshExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    try {
+      await conn.query('BEGIN');
+      // 古いrefresh_tokenを失効させ、置き換え先ハッシュと最終使用時刻を記録（reuse検知用に行は残す）
+      await conn.query(
+        `UPDATE refresh_tokens SET revoked_at = NOW(), replaced_by_token_hash = $1, last_used_at = NOW() WHERE id = $2`,
+        [newRefreshTokenHash, activeRefreshTokenId]
+      );
+      // rotation_counterは新しい行に引き継いでインクリメント
+      await conn.query(
+        `INSERT INTO refresh_tokens (session_id, user_id, token_hash, rotation_counter, expires_at) VALUES ($1, $2, $3, $4, $5)`,
+        [req.cookies.session_id, userId, newRefreshTokenHash, nextRotationCounter, refreshExpiresAt]
+      );
+
+      // 古いaccess_tokenを失効させ、新しい行を発行
+      await conn.query(
+        `UPDATE access_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`,
+        [req.cookies.session_id]
+      );
+      await conn.query(
+        `INSERT INTO access_tokens (session_id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)`,
+        [req.cookies.session_id, userId, newAccessTokenHash, accessExpiresAt]
+      );
+      await conn.query('COMMIT');
+    } catch (rotationError) {
+      await conn.query('ROLLBACK');
+      throw rotationError;
+    }
+
+    res.cookie('access_token', newAccessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 15 * 60 * 1000, // 15分
+    });
+    res.cookie('refresh_token', newRefreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7日
+    });
+
+    return res.status(200).json({ message: 'session refreshed' });
+
+  } catch (error) {
+    console.error('session refresh error:', error);
+    return res.status(500).json({ message: 'Internal Server Error' });
+  } finally {
+    if (conn) {
+      await conn.end();
+    }
+  }
 });
 
-authRouter.post('/api/auth/session/refresh', async (req, res) => {
-  console.log('TODO: /api/auth/session/refresh is not implemented yet');
-  return res.status(501).json({ message: 'not implemented yet' });
+authRouter.use(requireValidSession);
+
+authRouter.post('/api/auth/logout', async (req: any, res) => {
+  const userId = req.user.id;
+  const sessionId = req.cookies?.session_id;
+
+  let conn: Client | null = null;
+  try {
+    conn = await ConnectToDatabase();
+    const session = await conn.query(
+      `SELECT 1
+       FROM sessions
+       WHERE id = $1
+         AND user_id = $2
+         AND revoked_at IS NULL
+         AND expires_at > NOW()
+       LIMIT 1`,
+      [sessionId, userId]
+    );
+
+    const revokeSessions = await conn.query(`update sessions 
+      set revoked_at = NOW()
+      where id = $1
+      and user_id = $2
+      and revoked_at is null`, [sessionId, userId]);
+
+    const revokeAccessToken = await conn.query(`
+      update access_tokens
+      set revoked_at = NOW()
+      where session_id = $1
+      and user_id = $2
+      and revoked_at is null
+      `,
+      [sessionId, userId]);
+    const revokeRefreshToken = await conn.query(`
+      update refresh_tokens
+      set revoked_at = NOW()
+      where session_id = $1
+      and user_id = $2
+      and revoked_at is null`,
+      [sessionId, userId]);
+
+    // 0件でもクッキーをクリアし、200を返す
+    res.clearCookie('session_id', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
+    res.clearCookie('access_token', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
+    res.clearCookie('refresh_token', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
+    res.clearCookie('csrf_token', { path: '/', httpOnly: false, secure: isProduction, sameSite: 'lax' });
+
+    return res.status(200).json({ message: 'logout successful' });
+
+  } catch (error) {
+    console.error('logout error:', error);
+    return res.status(500).json({ message: "Internal Server Error" });
+  } finally {
+    if (conn) {
+      (await conn).end();
+    }
+  }
+
 });
+
 
 authRouter.get('/api/auth/me', async (req, res) => {
   console.log('TODO: /api/auth/me is not implemented yet');

@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-08
-- Last updated: 2026-08-22
+- Last updated: 2026-08-26
 
 ## Context
 - 現在のアプリケーションは、マインドマップの CRUD API を提供しているが、認証・認可の仕組みを持たない。
@@ -98,6 +98,15 @@
   - `access_tokens` / `refresh_tokens` は `expires_at` で失効し、`revoked_at` があるものは認証失敗として扱う。
   - `refresh_token` はローテーション方式で更新し、古い token は `revoked_at` を設定して再利用不可とする。
   - 「同一ユーザーの同時有効セッション数 5 未満」制約は、認証時に `sessions` の件数を確認して超過時に最も古いセッションを失効させてから新規セッションを作成する。
+10. リフレッシュのフロント発火条件は、AT の有効期限をフロントで測る方式（proactive）ではなく、通常の業務 API 呼び出しが `401` を返したことをトリガーにする方式（reactive）を採用する。
+  - `access_token` は `HttpOnly` Cookie のため、フロント JS からは有効期限を直接読み取れない。期限先読み方式を採るには別途期限情報の伝達手段が必要になり、構成が複雑化する。
+  - フロント共通 `apiFetch` が業務 API のレスポンスとして `401` を受け取った場合のみ、`POST /api/auth/session/refresh` を 1 回試行する。
+  - refresh が成功すれば元の業務 API リクエストを再送し、失敗すればログイン画面へ遷移させる。
+  - refresh 専用のポーリングやバックグラウンドタイマーは MVP では導入しない。
+11. `POST /api/auth/session/refresh` は `requireValidSession` を経由させない。
+  - `requireValidSession` は `access_token` が有効（未失効）であることを前提とするため、AT 失効後に呼ばれる refresh をこの後段に置くと、refresh 自体が `401` になり到達不能になる。
+  - refresh は `requireAuthSession`（`session_id` Cookie の有無のみ確認）と `csrfProtection` の後段、`requireValidSession` より前に登録する。
+  - refresh ハンドラ自身が `session_id` + `refresh_token` を `refresh_tokens` テーブルと照合し、`bcrypt.compare()` で一致確認する専用の検証ロジックを持つ。この検証が `access_token` 検証の代替として機能する。
 
 ### Concrete issuance flow
 - ログイン成功時の実装順序は以下の通りとする。
@@ -114,6 +123,7 @@
   11. 200 または 201 のレスポンスを返す。
 
 ### Refresh rotation flow
+- `POST /api/auth/session/refresh` は `authRouter.use(requireAuthSession)` の後、`authRouter.use(requireValidSession)` より前に登録する（Decision 11）。`requireAuthSession` と `csrfProtection` は適用するが、`requireValidSession` は適用しない。
 - `POST /api/auth/session/refresh` の実装は以下の手順とする。
   1. Cookie から `session_id` と `refresh_token` を取得する。
   2. `refresh_tokens` から `session_id` に紐づく最新 row を検索し、`revoked_at IS NULL` かつ `expires_at > now()` を満たす row を対象にする。
@@ -143,6 +153,7 @@
   - `owner_id` を比較し、異なれば `403 Forbidden` を返す。
   - こちらはリソース所有者認可であり、session / token 検証とは別の責務として扱う。
 - 実装上の原則: `requireAuthSession` は「門番」、`requireValidSession` は「セッション認証」、`requireMindMapOwner` は「リソース認可」で責務を分離する。
+- `POST /api/auth/session/refresh` は例外的に `requireValidSession` を通さず、`requireAuthSession` + `csrfProtection` + refresh 専用の `refresh_token` 照合ロジックで認証する（Decision 11）。
 
 ### Implementation note
 - この設計により、認証情報の「秘密」部分と「ID」部分を分割し、平文トークンの漏えいを抑えながら Cookie ベースのブラウザ認証を安全に行う。
@@ -244,7 +255,7 @@
 - [x] ユーザー登録 API を実装する（email 正規化、UNIQUE 制約、パスワードハッシュ化、任意メール認証）
 - [x] ログイン API を実装する（セッション ID 再生成、ログイン試行制限、指数バックオフ、ロックアウト）
 - [x] ログアウト API を実装する（サーバー側セッション失効と Cookie 破棄）
-- [ ] セッション更新方式（AT/RT ローテーション）と失効処理を実装する
+- [x] セッション更新方式（AT/RT ローテーション）と失効処理を実装する（`POST /api/auth/session/refresh`。同時セッション数上限とパスワード/権限変更時の全端末失効は未実装）
 - [x] 認証ミドルウェアを実装する（HttpOnly Cookie ベースの認証、未認証時 401）
 - [x] 所有者ベースの認可ミドルウェアを実装する（mind map の 403 / 404 判定）
 - [x] 全 API ルートで 401 / 403 / 404 のレスポンス方針を適用する
@@ -277,6 +288,14 @@
 - メール送信基盤の選定は主要機能の実装後に行う方針とした。
 - sessions テーブルは AT/RT を束ねる親エンティティとして位置づけることで確定した。
 - users テーブルに password_reset_failure_count フィールドを追加することで確定した。
+
+## Discussion Notes (2026-08-25)
+- リフレッシュのフロント発火条件を reactive（業務 API の 401 をトリガーに refresh を1回試行）方式で確定した。AT 有効期限をフロントで先読みする proactive 方式は採用しない。
+- `POST /api/auth/session/refresh` は `requireValidSession` を経由しない設計で確定した。`requireAuthSession` + `csrfProtection` の後段に登録し、refresh ハンドラ内で `refresh_token` を `refresh_tokens` テーブルと直接照合する。
+
+## Discussion Notes (2026-08-26)
+- `POST /api/auth/session/refresh`（AT/RT ローテーション・再利用検知によるセッション失効）と `POST /api/auth/logout`（冪等な失効）の実装を反映し、ADR 0006 のチェックリストを更新した。
+- `sessions.auth_version` / `session_version` / `revoked_session_version` はスキーマ上は存在するが、アプリケーションコードから未参照であることを確認した。パスワード変更時・権限変更時の全端末セッション即時失効はこれらの版数比較を用いる想定のままだが、実装は未着手である。
 
 ## Design Open Questions
 - [x] MVP では認証方式そのものは抽象化せず、将来移行に備えて「現在ユーザー解決」と「認可判定」の境界のみを抽象化する方針で確定する

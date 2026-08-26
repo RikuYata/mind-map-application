@@ -2,13 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-08-14
-- Last updated: 2026-08-22
+- Last updated: 2026-08-26
 
 ## Context
 
 現在の実装では、登録とログインの雛形は存在するが、認証・認可の設計要件が ADR 0005 で定義された状態まで未完了である。
 
-特に以下の点が未対応であり、MVP としては本番前に埋める必要がある。
+策定当初は以下の点が未対応であった。
 
 - Cookie の有効期限とセッション管理が ADR の定義と一致していない
 - CSRF トークンの生成はあるが、検証が未実装である
@@ -18,6 +18,8 @@
 - ロックアウト・失効・ローテーションの安全性が未実装である
 
 この ADR は設計変更を増やすものではなく、現行実装と ADR 0005 のギャップを修正するための明確な実装チェックリストとして扱う。
+
+2026-08-26 時点では、CSRF 検証・認証/認可ミドルウェア・logout・refresh（AT/RT ローテーションと再利用検知）は実装済みである。一方、`/api/auth/me` とパスワードリセット系 API は未実装（501）のまま残っており、同時セッション数上限、パスワード変更時/権限変更時の全端末セッション失効、nodes への owner_id 認可は未着手である。
 
 ## Decision
 
@@ -83,10 +85,13 @@
 - [ ] nodes の owner_id ベース認可を同様に適用する
 
 ### E. セッション失効・ローテーション
-- [ ] logout API で session_id / access_token / refresh_token を失効させる
-- [ ] refresh API で refresh_token のローテーションを実装する
-- [ ] 使用済みの古い refresh token を revoked_at で失効させる
-- [ ] 新しい refresh token と access token を再発行する
+- [x] `POST /api/auth/session/refresh` は `requireValidSession` を経由させず、`requireAuthSession` + `csrfProtection` の後段に登録する（ADR 0005 Decision 11）
+- [x] refresh ハンドラ自身が `session_id` + `refresh_token` を `refresh_tokens` テーブルと照合する専用ロジックを持つ
+- [x] logout API で session_id / access_token / refresh_token を失効させる
+- [x] logout は冪等であり、対象 row が 0 件でも成功とみなす
+- [x] refresh API で refresh_token のローテーションを実装する
+- [x] 使用済みの古い refresh token を revoked_at で失効させる
+- [x] 新しい refresh token と access token を再発行する
 - [ ] 同一ユーザーの同時有効セッション数上限 5 を守る
 - [ ] パスワード変更時に全セッションを失効させる
 - [ ] 権限変更時に全セッションを失効させる
@@ -109,7 +114,7 @@
 ### H. DB とスキーマ整合
 - [x] sessions, access_tokens, refresh_tokens の使い方が ADR と一致している
 - [x] revoked_at, replaced_by_token_hash, last_used_at などの監査項目が利用されている
-- [x] auth_version / session_version / revoked_session_version の概念が実際の実装と整合する
+- [ ] auth_version / session_version / revoked_session_version の概念が実際の実装と整合する（カラムは存在するが、パスワード変更時/権限変更時の全端末失効ロジックが未実装のため、アプリケーションコードから未参照）
 - [x] mind_maps.owner_id が新規作成時に必ず作成者の user_id を設定する
 
 ## Consequences
