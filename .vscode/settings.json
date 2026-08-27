@@ -55,5 +55,8 @@
       "iconColour": "#ff0000"
     }
   },
-  "todo-tree.ripgrep.ripgrep": "/opt/homebrew/bin/rg"
+  "todo-tree.ripgrep.ripgrep": "/opt/homebrew/bin/rg",
+  "chat.tools.terminal.autoApprove": {
+    "rtk": true
+  }
 }

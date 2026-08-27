@@ -66,6 +66,33 @@ paths:
         429:
           description: Too Many Requests
 
+  /api/auth/me:
+    get:
+      description: 現在ログイン中のユーザー情報を取得する
+      security:
+        - sessionCookieAuth: []
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    format: int64
+                    description: ユーザーID
+                  email:
+                    type: string
+                    format: email
+                    description: 登録済みメールアドレス
+                required:
+                  - id
+                  - email
+        401:
+          description: Unauthorized
+
   /api/auth/logout:
     post:
       description: ログアウト。セッションを失効させ Cookie を削除する

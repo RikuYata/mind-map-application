@@ -555,9 +555,46 @@ authRouter.post('/api/auth/logout', async (req: any, res) => {
 });
 
 
-authRouter.get('/api/auth/me', async (req, res) => {
-  console.log('TODO: /api/auth/me is not implemented yet');
-  return res.status(501).json({ message: 'not implemented yet' });
+authRouter.get('/api/auth/me', async (req: any, res) => {
+  const sessionId = req.cookies?.session_id;
+  const userId = req.user?.id;
+
+  if (!sessionId || !userId) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  let conn: Client | null = null;
+  try {
+    conn = await ConnectToDatabase();
+    const query = await conn.query(
+      `SELECT s.user_id, u.email
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.id = $1
+         AND s.user_id = $2
+         AND s.revoked_at IS NULL
+         AND s.expires_at > NOW()
+       LIMIT 1`,
+      [sessionId, userId]
+    );
+
+    if (query.rowCount === 0) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const row = query.rows[0];
+    return res.status(200).json({
+      id: row.user_id,
+      email: row.email,
+    });
+  } catch (error) {
+    console.error('me error:', error);
+    return res.status(500).json({ message: 'Internal Server Error' });
+  } finally {
+    if (conn) {
+      await conn.end();
+    }
+  }
 });
 
 authRouter.post('/api/auth/password-reset/request', async (req, res) => {
