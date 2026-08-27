@@ -19,6 +19,8 @@
   - `0007-authentication-data-retention.md`
 - 0008: 認証APIの例外処理とHTTPステータス設計
   - `0008-authentication-error-handling.md`
+- 0009: 認証実装の現行状態と要件差分を明文化する
+  - `0009-authentication-current-state.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。
