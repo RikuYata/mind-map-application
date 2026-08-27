@@ -1,15 +1,29 @@
-import express from "express";
+import express, { NextFunction } from "express";
 
 import { NodeGateway } from "../dataaccess/node_gateway";
 import { ConnectToDatabase } from "../dataaccess/connection";
+import { requireAuthSession, requireValidSession } from "./auth_router";
+import { requireResourceOwner } from "./resource_owner";
 
 export const nodeRouter = express.Router();
 
 const nodeGateWay: NodeGateway = new NodeGateway();
 const maxSortOrder = 2147483647;
 
+nodeRouter.use(requireAuthSession, requireValidSession);
 
-nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
+// マインドマップの所有者であるかの認可ミドルウェア
+const requireMindMapOwner = async (req: any, res: any, next: NextFunction) => {
+    return requireResourceOwner(req, res, next, req.params.mindMapsId);
+};
+
+// nodeの所有者であるかの認可ミドルウェア（マップ所有者 + 対象ノードの存在確認）
+const requireNodeOwner = async (req: any, res: any, next: NextFunction) => {
+    const { mindMapsId, nodesId } = req.params;
+    return requireResourceOwner(req, res, next, mindMapsId, nodesId);
+};
+
+nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", requireMindMapOwner, async (req, res) => {
     const { mindMapsId } = req.params;
     const { parent_id, text, sort_order } = req.body;
 
@@ -37,7 +51,7 @@ nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
     }
 });
 
-nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
+nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", requireNodeOwner, async (req, res) => {
     const { mindMapsId, nodesId } = req.params;
     const { text } = req.body;
 
@@ -62,7 +76,7 @@ nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) =
 
 })
 
-nodeRouter.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
+nodeRouter.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", requireNodeOwner, async (req, res) => {
     const { mindMapsId, nodesId } = req.params;
 
     const conn = await ConnectToDatabase();

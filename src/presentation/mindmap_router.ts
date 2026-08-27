@@ -3,6 +3,7 @@ import express from "express"
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
 import { ConnectToDatabase } from "../dataaccess/connection";
 import { requireAuthSession, requireValidSession } from "./auth_router";
+import { requireResourceOwner } from "./resource_owner";
 
 export const mindMapRouter = express.Router();
 
@@ -12,32 +13,7 @@ mindMapRouter.use("/api/mind-maps", requireAuthSession, requireValidSession);
 
 // 認可処理　マインドマップの所持者であるか検証
 const requireMindMapOwner = async (req: any, res: any, next: any) => {
-    if (!req.user?.id) {
-        return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    const { mindMapsId } = req.params;
-    const conn = await ConnectToDatabase();
-
-    try {
-        const exists = await conn.query(
-            `SELECT owner_id FROM mind_maps WHERE id = $1`,
-            [mindMapsId]
-        );
-
-        if (exists.rowCount === 0) {
-            return res.status(404).json({ message: "Mind map not found" });
-        }
-
-        const isOwner = exists.rows[0].owner_id === req.user.id;
-        if (!isOwner) {
-            return res.status(403).json({ message: "Forbidden" });
-        }
-
-        return next();
-    } finally {
-        await conn.end();
-    }
+    return requireResourceOwner(req, res, next, req.params.mindMapsId);
 };
 
 mindMapRouter.use("/api/mind-maps/:mindMapsId", requireMindMapOwner);
