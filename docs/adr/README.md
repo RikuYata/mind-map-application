@@ -21,6 +21,8 @@
   - `0008-authentication-error-handling.md`
 - 0009: 認証実装の現行状態と要件差分を明文化する
   - `0009-authentication-current-state.md`
+- 0010: パスワードリセットのメール配信方式を選定する
+  - `0010-password-reset-email-delivery.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。
