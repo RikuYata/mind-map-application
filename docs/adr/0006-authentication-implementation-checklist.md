@@ -81,8 +81,8 @@
 - [x] mind_maps.owner_id の一致確認を行う
 - [x] 認可失敗時は 403 を返す
 - [x] 対象が存在しない場合は 404 を返す
-- [ ] すべての状態変更 API と参照 API に対して default deny を適用する
-- [ ] nodes の owner_id ベース認可を同様に適用する
+- [x] すべての状態変更 API と参照 API に対して default deny を適用する（`router.param("mindMapsId"/"nodesId", ...)` によりルート定義側での書き忘れを構造的に排除）
+- [x] nodes の owner_id ベース認可を同様に適用する
 
 ### E. セッション失効・ローテーション
 - [x] `POST /api/auth/session/refresh` は `requireValidSession` を経由させず、`requireAuthSession` + `csrfProtection` の後段に登録する（ADR 0005 Decision 11）

@@ -11,12 +11,10 @@ const mindmapGateway = new MindMapGateway();
 
 mindMapRouter.use("/api/mind-maps", requireAuthSession, requireValidSession);
 
-// 認可処理　マインドマップの所持者であるか検証
-const requireMindMapOwner = async (req: any, res: any, next: any) => {
-    return requireMindMapOwnerCheck(req, res, next, req.params.mindMapsId);
-};
-
-mindMapRouter.use("/api/mind-maps/:mindMapsId", requireMindMapOwner);
+// :mindMapsId を含むルートは定義箇所を問わず必ずオーナー検証を通す（default deny）
+mindMapRouter.param("mindMapsId", async (req: any, res: any, next: any, mindMapsId: string) => {
+    return requireMindMapOwnerCheck(req, res, next, mindMapsId);
+});
 
 mindMapRouter.get("/api/mind-maps", async (req: any, res: any) => {
     const ownerId = req.user.id;

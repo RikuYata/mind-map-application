@@ -12,18 +12,19 @@ const maxSortOrder = 2147483647;
 
 nodeRouter.use(requireAuthSession, requireValidSession);
 
-// マインドマップの所有者であるかの認可ミドルウェア
-const requireMindMapOwner = async (req: any, res: any, next: NextFunction) => {
-    return requireMindMapOwnerCheck(req, res, next, req.params.mindMapsId);
-};
+// :mindMapsId / :nodesId を含むルートは定義箇所を問わず必ずオーナー検証を通す（default deny）
+// Route::param()について
+// https://expressjs.com/en/4x/api/router/#routerparam
+// ルートパラメータにコールバックトリガーを追加します。name はパラメータの名前、callback はコールバック関数を表します。
+nodeRouter.param("mindMapsId", async (req: any, res: any, next: NextFunction, mindMapsId: string) => {
+    return requireMindMapOwnerCheck(req, res, next, mindMapsId);
+});
 
-// nodeの所有者であるかの認可ミドルウェア（マップ所有者 + 対象ノードの存在確認）
-const requireNodeOwner = async (req: any, res: any, next: NextFunction) => {
-    const { mindMapsId, nodesId } = req.params;
-    return requireNodeOwnerCheck(req, res, next, mindMapsId, nodesId);
-};
+nodeRouter.param("nodesId", async (req: any, res: any, next: NextFunction, nodesId: string) => {
+    return requireNodeOwnerCheck(req, res, next, req.params.mindMapsId, nodesId);
+});
 
-nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", requireMindMapOwner, async (req, res) => {
+nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", async (req, res) => {
     const { mindMapsId } = req.params;
     const { parent_id, text, sort_order } = req.body;
 
@@ -51,7 +52,7 @@ nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", requireMindMapOwner, async (
     }
 });
 
-nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", requireNodeOwner, async (req, res) => {
+nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
     const { mindMapsId, nodesId } = req.params;
     const { text } = req.body;
 
@@ -76,7 +77,7 @@ nodeRouter.patch("/api/mind-maps/:mindMapsId/nodes/:nodesId", requireNodeOwner, 
 
 })
 
-nodeRouter.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", requireNodeOwner, async (req, res) => {
+nodeRouter.delete("/api/mind-maps/:mindMapsId/nodes/:nodesId", async (req, res) => {
     const { mindMapsId, nodesId } = req.params;
 
     const conn = await ConnectToDatabase();
