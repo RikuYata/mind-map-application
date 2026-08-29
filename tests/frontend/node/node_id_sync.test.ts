@@ -1,7 +1,7 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { createNodeIdResolver, resolveAddChildSortOrder, resolveParentNodeId } from "./node_id_sync";
+import { createNodeIdResolver, resolveAddChildSortOrder, resolveParentNodeId } from "../../../frontend/node_id_sync";
 
 test("uses the last position when the new child is not in the parent children list yet", () => {
   const children = [{ id: "existing-1" }];
