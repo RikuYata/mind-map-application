@@ -3,7 +3,7 @@ import express from "express"
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
 import { ConnectToDatabase } from "../dataaccess/connection";
 import { requireAuthSession, requireValidSession } from "./auth_router";
-import { requireResourceOwner } from "./resource_owner";
+import { requireMindMapOwner as requireMindMapOwnerCheck } from "./resource_owner";
 
 export const mindMapRouter = express.Router();
 
@@ -13,7 +13,7 @@ mindMapRouter.use("/api/mind-maps", requireAuthSession, requireValidSession);
 
 // 認可処理　マインドマップの所持者であるか検証
 const requireMindMapOwner = async (req: any, res: any, next: any) => {
-    return requireResourceOwner(req, res, next, req.params.mindMapsId);
+    return requireMindMapOwnerCheck(req, res, next, req.params.mindMapsId);
 };
 
 mindMapRouter.use("/api/mind-maps/:mindMapsId", requireMindMapOwner);

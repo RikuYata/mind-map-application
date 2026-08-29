@@ -3,7 +3,7 @@ import express, { NextFunction } from "express";
 import { NodeGateway } from "../dataaccess/node_gateway";
 import { ConnectToDatabase } from "../dataaccess/connection";
 import { requireAuthSession, requireValidSession } from "./auth_router";
-import { requireResourceOwner } from "./resource_owner";
+import { requireMindMapOwner as requireMindMapOwnerCheck, requireNodeOwner as requireNodeOwnerCheck } from "./resource_owner";
 
 export const nodeRouter = express.Router();
 
@@ -14,13 +14,13 @@ nodeRouter.use(requireAuthSession, requireValidSession);
 
 // マインドマップの所有者であるかの認可ミドルウェア
 const requireMindMapOwner = async (req: any, res: any, next: NextFunction) => {
-    return requireResourceOwner(req, res, next, req.params.mindMapsId);
+    return requireMindMapOwnerCheck(req, res, next, req.params.mindMapsId);
 };
 
 // nodeの所有者であるかの認可ミドルウェア（マップ所有者 + 対象ノードの存在確認）
 const requireNodeOwner = async (req: any, res: any, next: NextFunction) => {
     const { mindMapsId, nodesId } = req.params;
-    return requireResourceOwner(req, res, next, mindMapsId, nodesId);
+    return requireNodeOwnerCheck(req, res, next, mindMapsId, nodesId);
 };
 
 nodeRouter.post("/api/mind-maps/:mindMapsId/nodes", requireMindMapOwner, async (req, res) => {
