@@ -597,9 +597,12 @@ authRouter.get('/api/auth/me', async (req: any, res) => {
   }
 });
 
+// Originチェックのみ行う
 authRouter.post('/api/auth/password-reset/request', async (req, res) => {
-  console.log('TODO: /api/auth/password-reset/request is not implemented yet');
-  return res.status(501).json({ message: 'not implemented yet' });
+
+  //TODO パスワードリセット要求のメールを送信する
+  // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
+  return res.status(200).json();
 });
 
 authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
