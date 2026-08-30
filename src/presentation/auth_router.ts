@@ -361,6 +361,57 @@ authRouter.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// ログイン不能なユーザーを救済するフローのため、認証必須ミドルウェアより前に配置する
+authRouter.post('/api/auth/password-reset/request', async (req, res) => {
+  const { email } = req.body;
+  // 型不正なemailはDBクエリに渡さず、存在しない場合と同様に扱う（列挙攻撃対策のレスポンスと一貫させる）
+  if (typeof email !== 'string' || !email.trim()) {
+    return res.status(200).json();
+  }
+
+  const normalizedEmail = normalizeEmail(email);
+
+  const resetToken = crypto.randomBytes(32).toString('hex');
+  const resetTokenHash = await bcrypt.hash(resetToken, saltRounds);
+
+  let conn: Client | null = null;
+  try {
+    // 期限は30分
+    const resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    conn = await ConnectToDatabase();
+    const query = await conn.query(`update users set password_reset_token_hash = $1, password_reset_expires_at = $2 where email = $3`, [resetTokenHash, resetTokenExpiresAt, normalizedEmail]);
+    // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
+    if (query.rowCount === 0) {
+      return res.status(200).json();
+    }
+
+  } catch (error) {
+    return res.status(500).json({ message: "Internal Server Error" });
+  } finally {
+    if (conn) {
+      await conn.end();
+    }
+  }
+
+  // URLの構築
+  const resetUrl = `${process.env.FRONTEND_BASE_URL}/password-reset/${resetToken}`;
+  //TODO パスワードリセット要求のメールを送信する
+  const mailSender = createMailSender();
+  await mailSender.sendPasswordResetEmail(normalizedEmail, resetUrl);
+
+  // ⚠️本番厳禁 開発環境ではブラウザからリセットページに遷移させるため、bodyにリセットURLを付与する
+  const body: { message?: string; devResetUrl?: string } = {};
+  if (!isProduction) {
+    body.devResetUrl = resetUrl;
+  }
+  return res.status(200).json(body);
+});
+
+authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
+  console.log('TODO: /api/auth/password-reset/confirm is not implemented yet');
+  return res.status(501).json({ message: 'not implemented yet' });
+});
+
 //
 // ⚠️ ここから先が認証済み
 //
@@ -563,56 +614,5 @@ authRouter.get('/api/auth/me', async (req: any, res) => {
       await conn.end();
     }
   }
-});
-
-// Originチェックのみ行う
-authRouter.post('/api/auth/password-reset/request', async (req, res) => {
-  const { email } = req.body;
-  // 型不正なemailはDBクエリに渡さず、存在しない場合と同様に扱う（列挙攻撃対策のレスポンスと一貫させる）
-  if (typeof email !== 'string' || !email.trim()) {
-    return res.status(200).json();
-  }
-
-  const normalizedEmail = normalizeEmail(email);
-
-  const resetToken = crypto.randomBytes(32).toString('hex');
-  const resetTokenHash = await bcrypt.hash(resetToken, saltRounds);
-
-  let conn: Client | null = null;
-  try {
-    // 期限は30分
-    const resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
-    conn = await ConnectToDatabase();
-    const query = await conn.query(`update users set password_reset_token_hash = $1, password_reset_expires_at = $2 where email = $3`, [resetTokenHash, resetTokenExpiresAt, normalizedEmail]);
-    // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
-    if (query.rowCount === 0) {
-      return res.status(200).json();
-    }
-
-  } catch (error) {
-    return res.status(500).json({ message: "Internal Server Error" });
-  } finally {
-    if (conn) {
-      await conn.end();
-    }
-  }
-
-  // URLの構築
-  const resetUrl = `${process.env.FRONTEND_BASE_URL}/password-reset/${resetToken}`;
-  //TODO パスワードリセット要求のメールを送信する
-  const mailSender = createMailSender();
-  await mailSender.sendPasswordResetEmail(normalizedEmail, resetUrl);
-
-  // ⚠️本番厳禁 開発環境ではブラウザからリセットページに遷移させるため、bodyにリセットURLを付与する
-  const body: { message?: string; devResetUrl?: string } = {};
-  if (!isProduction) {
-    body.devResetUrl = resetUrl;
-  }
-  return res.status(200).json(body);
-});
-
-authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
-  console.log('TODO: /api/auth/password-reset/confirm is not implemented yet');
-  return res.status(501).json({ message: 'not implemented yet' });
 });
 
