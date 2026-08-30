@@ -4,6 +4,8 @@ import { Client } from 'pg';
 
 import { ConnectToDatabase } from '../dataaccess/connection';
 import { findPackageJSON } from 'module';
+import { createMailSender } from '../dataaccess/mail_sender';
+
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -269,10 +271,8 @@ authRouter.post('/api/auth/login', async (req, res) => {
       if (nextFailedCount >= LOCKED_FAILURE_LIMIT) {
         // 5回失敗でアカウントロック
         const now = new Date();
-        const ret2 = await conn.query(`update users set failed_login_count = $1, locked_until = $2 where email = $3`, [nextFailedCount, new Date(now.getTime() + 15 * 60 * 1000), normalizedEmail]);
         return res.status(423).json({ message: 'account is temporarily locked' });
       }
-      const ret2 = await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, normalizedEmail]);
       return res.status(401).json({ message: 'password is incorrect' });
     }
 
@@ -316,8 +316,6 @@ authRouter.post('/api/auth/login', async (req, res) => {
     const accessTokenHash = await bcrypt.hash(accessToken, saltRounds);
     const refreshToken = crypto.randomBytes(32).toString('hex');
     const refreshTokenHash = await bcrypt.hash(refreshToken, saltRounds);
-    const ret4 = await conn.query(`insert into access_tokens (session_id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)`, [sessionId, user.id, accessTokenHash, accessExpiresAt]);
-    const ret5 = await conn.query(`insert into refresh_tokens (session_id, user_id, token_hash, rotation_counter, expires_at) values ($1, $2, $3, 0, $4)`, [sessionId, user.id, refreshTokenHash, refreshExpiresAt]);
 
     // 3. session_id を HttpOnly Cookie にセット
     res.cookie('session_id', sessionId, {
@@ -502,38 +500,8 @@ authRouter.post('/api/auth/logout', async (req: any, res) => {
   let conn: Client | null = null;
   try {
     conn = await ConnectToDatabase();
-    const session = await conn.query(
-      `SELECT 1
-       FROM sessions
-       WHERE id = $1
-         AND user_id = $2
-         AND revoked_at IS NULL
-         AND expires_at > NOW()
-       LIMIT 1`,
-      [sessionId, userId]
-    );
 
-    const revokeSessions = await conn.query(`update sessions 
-      set revoked_at = NOW()
-      where id = $1
-      and user_id = $2
-      and revoked_at is null`, [sessionId, userId]);
 
-    const revokeAccessToken = await conn.query(`
-      update access_tokens
-      set revoked_at = NOW()
-      where session_id = $1
-      and user_id = $2
-      and revoked_at is null
-      `,
-      [sessionId, userId]);
-    const revokeRefreshToken = await conn.query(`
-      update refresh_tokens
-      set revoked_at = NOW()
-      where session_id = $1
-      and user_id = $2
-      and revoked_at is null`,
-      [sessionId, userId]);
 
     // 0件でもクッキーをクリアし、200を返す
     res.clearCookie('session_id', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
@@ -599,10 +567,48 @@ authRouter.get('/api/auth/me', async (req: any, res) => {
 
 // Originチェックのみ行う
 authRouter.post('/api/auth/password-reset/request', async (req, res) => {
+  const { email } = req.body;
+  // 型不正なemailはDBクエリに渡さず、存在しない場合と同様に扱う（列挙攻撃対策のレスポンスと一貫させる）
+  if (typeof email !== 'string' || !email.trim()) {
+    return res.status(200).json();
+  }
 
+  const normalizedEmail = normalizeEmail(email);
+
+  const resetToken = crypto.randomBytes(32).toString('hex');
+  const resetTokenHash = await bcrypt.hash(resetToken, saltRounds);
+
+  let conn: Client | null = null;
+  try {
+    // 期限は30分
+    const resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    conn = await ConnectToDatabase();
+    const query = await conn.query(`update users set password_reset_token_hash = $1, password_reset_expires_at = $2 where email = $3`, [resetTokenHash, resetTokenExpiresAt, normalizedEmail]);
+    // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
+    if (query.rowCount === 0) {
+      return res.status(200).json();
+    }
+
+  } catch (error) {
+    return res.status(500).json({ message: "Internal Server Error" });
+  } finally {
+    if (conn) {
+      await conn.end();
+    }
+  }
+
+  // URLの構築
+  const resetUrl = `${process.env.FRONTEND_BASE_URL}/password-reset/${resetToken}`;
   //TODO パスワードリセット要求のメールを送信する
-  // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
-  return res.status(200).json();
+  const mailSender = createMailSender();
+  await mailSender.sendPasswordResetEmail(normalizedEmail, resetUrl);
+
+  // ⚠️本番厳禁 開発環境ではブラウザからリセットページに遷移させるため、bodyにリセットURLを付与する
+  const body: { message?: string; devResetUrl?: string } = {};
+  if (!isProduction) {
+    body.devResetUrl = resetUrl;
+  }
+  return res.status(200).json(body);
 });
 
 authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
