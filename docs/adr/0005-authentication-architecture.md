@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-08
-- Last updated: 2026-08-26
+- Last updated: 2026-08-31
 
 ## Context
 - 現在のアプリケーションは、マインドマップの CRUD API を提供しているが、認証・認可の仕組みを持たない。
@@ -98,6 +98,15 @@
   - `access_tokens` / `refresh_tokens` は `expires_at` で失効し、`revoked_at` があるものは認証失敗として扱う。
   - `refresh_token` はローテーション方式で更新し、古い token は `revoked_at` を設定して再利用不可とする。
   - 「同一ユーザーの同時有効セッション数 5 未満」制約は、認証時に `sessions` の件数を確認して超過時に最も古いセッションを失効させてから新規セッションを作成する。
+  - **例外**: パスワードリセットトークン（`password_reset_token_hash`）は `bcrypt` ではなく `crypto.createHash('sha256').update(rawToken).digest('hex')` による決定的ハッシュで保存する。理由は Decision 9.1 を参照。
+9.1. パスワードリセット確認 API (`POST /api/auth/password-reset/confirm`) はトークン逆引き方式を採用する。
+  - リクエストボディは `{ token, newPassword }` のみとし、`email` は含めない。メール列挙攻撃対策・リセットリンクからの情報漏えい最小化のため。
+  - サーバーは受け取った `token` を SHA-256 でハッシュ化し、`WHERE password_reset_token_hash = $1 AND password_reset_expires_at > NOW()` で対象ユーザーを 1 件検索する（O(1) 検索）。
+  - SHA-256 を採用する理由: トークンは `crypto.randomBytes(32)` による 256bit の高エントロピー値であり、決定的ハッシュでも総当たり・レインボーテーブル攻撃は非現実的である。一方 `bcrypt` はソルトが都度変わるため等価検索ができず、逆引きには全件 `bcrypt.compare` ループが必要になり実装・性能の両面で不利になる。
+  - 該当行が見つからない場合は「トークンが無効」として扱い、`400 Bad Request` を返す（存在しないトークンと期限切れ・失効済みトークンを区別しない）。
+  - 検証失敗（該当行なし、または期限切れ）が続いた場合の失敗回数カウントは、トークンが一意に特定できないケースがあるため、ユーザー単位ではなく IP ベースまたはグローバルなレート制限で代替する（`password_reset_failure_count` はトークン一致後の後続検証失敗にのみ用いる）。
+  - 一致確認後、パスワード更新・`password_reset_token_hash` と `password_reset_expires_at` の NULL クリア・`password_reset_failure_count` のリセットを同一トランザクションで行う。
+  - パスワード更新成功時は、Decision 7 の方針に従い当該ユーザーの全セッションを即時失効させる。
 10. リフレッシュのフロント発火条件は、AT の有効期限をフロントで測る方式（proactive）ではなく、通常の業務 API 呼び出しが `401` を返したことをトリガーにする方式（reactive）を採用する。
   - `access_token` は `HttpOnly` Cookie のため、フロント JS からは有効期限を直接読み取れない。期限先読み方式を採るには別途期限情報の伝達手段が必要になり、構成が複雑化する。
   - フロント共通 `apiFetch` が業務 API のレスポンスとして `401` を受け取った場合のみ、`POST /api/auth/session/refresh` を 1 回試行する。
@@ -194,7 +203,7 @@
     - email
     - password_hash
     - email_verified_at
-    - password_reset_token
+    - password_reset_token_hash（SHA-256 による決定的ハッシュ。逆引き検索のため bcrypt ではなく SHA-256 を採用）
     - password_reset_expires_at
     - password_reset_failure_count
     - created_at
@@ -216,6 +225,7 @@
   - email は一意制約（UNIQUE）を設定する。
   - メール認証とパスワードリセットを実装するため、認証状態・リセットトークンを保持する。
   - パスワードリセットトークンは平文保存せず、ハッシュ化して保持する。
+  - パスワードリセットトークンのハッシュ化アルゴリズムは、他の認証トークン（access_token / refresh_token）と異なり `bcrypt` ではなく SHA-256 とする。理由は Decision 9.1 を参照（逆引き検索を可能にするため）。
   - リセットトークンには失敗回数カウントを持たせ、5 回失敗で失効させる。
 - 追加予定の保護方針:
   - 未認証ユーザーは 401 を返す
@@ -263,7 +273,7 @@
 - [x] ログイン試行回数制限・指数バックオフ・アカウントロックアウトを実装する
 - [x] CSRF 対策・SameSite / Secure / HttpOnly / Origin / Referer 検証を実装する
 - [ ] メール認証フローを実装する（MVP では任意、将来必須化を見据える）
-- [ ] パスワードリセットフローを実装する（ハッシュ化トークン、有効期限、5 回失敗で失効、単一有効トークン）
+- [ ] パスワードリセットフローを実装する（SHA-256 ハッシュ化トークンによる逆引き照合、有効期限、5 回失敗で失効、単一有効トークン）
 - [ ] パスワードリセット再発行のレート制限（短時間連続発行制限）を実装する
 - [x] 既存の mind map API に所有者チェックを追加する
 - [x] アクセストークンの HttpOnly Cookie 格納設定を実装する
@@ -296,6 +306,11 @@
 ## Discussion Notes (2026-08-26)
 - `POST /api/auth/session/refresh`（AT/RT ローテーション・再利用検知によるセッション失効）と `POST /api/auth/logout`（冪等な失効）の実装を反映し、ADR 0006 のチェックリストを更新した。
 - `sessions.auth_version` / `session_version` / `revoked_session_version` はスキーマ上は存在するが、アプリケーションコードから未参照であることを確認した。パスワード変更時・権限変更時の全端末セッション即時失効はこれらの版数比較を用いる想定のままだが、実装は未着手である。
+
+## Discussion Notes (2026-08-31)
+- `POST /api/auth/password-reset/confirm` のユーザー特定方式を「トークン逆引き＋SHA-256化」で確定した（Decision 9.1）。
+- 検討した代替案（email をリクエストボディで受け取る方式、email をリセット URL にクエリパラメータとして埋め込む方式）は、いずれもトークン単体漏えい時に email も同時に漏れるリスクがあり、ADR 0010 の「リセット URL はトークンのみをパスパラメータに埋め込む」方針とも整合しないため不採用とした。
+- `password_reset_token_hash` のハッシュ化アルゴリズムを `bcrypt` から SHA-256（決定的ハッシュ）に変更し、`WHERE password_reset_token_hash = $1` による O(1) 検索を可能にした。トークンは 256bit の暗号学的乱数のため、決定的ハッシュでもブルートフォース・レインボーテーブル攻撃は非現実的と判断した。
 
 ## Design Open Questions
 - [x] MVP では認証方式そのものは抽象化せず、将来移行に備えて「現在ユーザー解決」と「認可判定」の境界のみを抽象化する方針で確定する
