@@ -421,7 +421,8 @@ authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
   }
 
   const MAX_RESET_FAILURES = 5;
-  // トークンは256bitの暗号学的乱数のため、決定的ハッシュ(SHA-256)による逆引き検索が可能
+  // bcryptは非決定的（都度saltが変わる）なためWHERE句での一致検索に使えず、DB全件をcompareする必要があり非現実的。
+  // トークンは256bitの暗号学的乱数で総当たり不可能なため、決定的なSHA-256でハッシュ化してインデックス検索可能にする。
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   let conn: Client | null = null;
   try {
