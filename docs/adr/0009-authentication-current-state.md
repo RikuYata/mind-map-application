@@ -65,10 +65,10 @@
 - [x] `mind_maps.owner_id` に基づく所有者ベース認可のパターン
 - [x] パスワードリセットのリクエスト発行（reset token 生成・ハッシュ化・30分有効期限・メール送信、メール列挙攻撃対策として常に同一レスポンス）
 - [x] `password-reset/confirm`（SHA-256によるトークン照合、5回失敗でトークン無効化、パスワード更新後の全セッション・トークン即時失効）
+- [x] logout ハンドラが `sessions` / `access_tokens` / `refresh_tokens` を `revoked_at = NOW()` で失効させる（Cookie クリアと合わせてサーバー側セッションも無効化）
 
 ### Known regressions (要修正)
 - [ ] ログイン失敗時に `failed_login_count` / `locked_until` を DB へ反映しておらず、アカウントロックアウトが機能していない
-- [ ] logout ハンドラが `sessions` / `access_tokens` / `refresh_tokens` を revoke しておらず、Cookie クリアのみでサーバー側セッションが有効なまま残る（重大: セッション盗用時にログアウトが無効化）
 
 ### Deferred / future work
 - [ ] リセットトークンの再発行時の既存トークン失効、レート制限

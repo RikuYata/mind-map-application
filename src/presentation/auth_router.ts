@@ -618,7 +618,12 @@ authRouter.post('/api/auth/logout', async (req: any, res) => {
   try {
     conn = await ConnectToDatabase();
 
+    await conn.query('BEGIN');
+    const query1 = await conn.query(`update sessions set revoked_at = NOW() where id = $1 and user_id = $2 and revoked_at is null`, [sessionId, userId]);
+    const query2 = await conn.query(`update access_tokens set revoked_at = NOW() where session_id = $1 and user_id = $2 and revoked_at is null`, [sessionId, userId]);
+    const query3 = await conn.query(`update refresh_tokens set revoked_at = NOW() where session_id = $1 and user_id = $2 and revoked_at is null`, [sessionId, userId]);
 
+    await conn.query(`COMMIT`);
 
     // 0件でもクッキーをクリアし、200を返す
     res.clearCookie('session_id', { path: '/', httpOnly: true, secure: isProduction, sameSite: 'lax' });
@@ -630,6 +635,9 @@ authRouter.post('/api/auth/logout', async (req: any, res) => {
 
   } catch (error) {
     console.error('logout error:', error);
+    if (conn) {
+      await conn.query('ROLLBACK');
+    }
     return res.status(500).json({ message: "Internal Server Error" });
   } finally {
     if (conn) {
