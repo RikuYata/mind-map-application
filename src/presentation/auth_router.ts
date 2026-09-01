@@ -267,10 +267,12 @@ authRouter.post('/api/auth/login', async (req, res) => {
     if (!isPasswordMatch) {
       // 失敗をカウント
       const nextFailedCount = Number(user.failed_login_count || 0) + 1;
+      await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, email]);
       const LOCKED_FAILURE_LIMIT = 5;
       if (nextFailedCount >= LOCKED_FAILURE_LIMIT) {
         // 5回失敗でアカウントロック
-        const now = new Date();
+        const lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        await conn.query(`update users set locked_until = $1 where email = $2`, [lockedUntil, normalizedEmail]);
         return res.status(423).json({ message: 'account is temporarily locked' });
       }
       return res.status(401).json({ message: 'password is incorrect' });
