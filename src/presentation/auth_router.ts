@@ -8,6 +8,7 @@ import { createMailSender } from '../dataaccess/mail_sender';
 
 
 const isProduction = process.env.NODE_ENV === 'production';
+const frontendBaseUrl = process.env.FRONTEND_BASE_URL || 'http://localhost:5173';
 
 const bcrypt = require('bcrypt');
 const saltRounds = 12;
@@ -56,6 +57,9 @@ const validatePassword = (value: unknown): string | null => {
   return null;
 };
 
+const hashTokenForLookup = (token: string): string =>
+  crypto.createHash('sha256').update(token).digest('hex');
+
 const validateBrowserOrigin = (req: any, res: any, next: any) => {
   const origin = req.get('origin');
   const referer = req.get('referer');
@@ -81,7 +85,9 @@ const validateBrowserOrigin = (req: any, res: any, next: any) => {
 
 export const requireAuthSession = async (req: any, res: any, next: NextFunction) => {
   const sessionId = req.cookies?.session_id;
-  if (!sessionId) {
+  const accessToken = req.cookies?.access_token;
+
+  if (!sessionId || !accessToken) {
     // 401は認証情報が不足している場合に返すステータスコード
     // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Status/401
     return res.status(401).json({ message: 'Unauthorized' });
@@ -267,7 +273,7 @@ authRouter.post('/api/auth/login', async (req, res) => {
     if (!isPasswordMatch) {
       // 失敗をカウント
       const nextFailedCount = Number(user.failed_login_count || 0) + 1;
-      await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, email]);
+      await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, normalizedEmail]);
       const LOCKED_FAILURE_LIMIT = 5;
       if (nextFailedCount >= LOCKED_FAILURE_LIMIT) {
         // 5回失敗でアカウントロック
@@ -318,6 +324,15 @@ authRouter.post('/api/auth/login', async (req, res) => {
     const accessTokenHash = await bcrypt.hash(accessToken, saltRounds);
     const refreshToken = crypto.randomBytes(32).toString('hex');
     const refreshTokenHash = await bcrypt.hash(refreshToken, saltRounds);
+
+    await conn.query(
+      `INSERT INTO access_tokens (session_id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)`,
+      [sessionId, user.id, accessTokenHash, accessExpiresAt]
+    );
+    await conn.query(
+      `INSERT INTO refresh_tokens (session_id, user_id, token_hash, rotation_counter, expires_at) VALUES ($1, $2, $3, 0, $4)`,
+      [sessionId, user.id, refreshTokenHash, refreshExpiresAt]
+    );
 
     // 3. session_id を HttpOnly Cookie にセット
     res.cookie('session_id', sessionId, {
@@ -374,14 +389,21 @@ authRouter.post('/api/auth/password-reset/request', async (req, res) => {
   const normalizedEmail = normalizeEmail(email);
 
   const resetToken = crypto.randomBytes(32).toString('hex');
-  const resetTokenHash = await bcrypt.hash(resetToken, saltRounds);
+  const resetTokenHash = hashTokenForLookup(resetToken);
 
   let conn: Client | null = null;
   try {
     // 期限は30分
     const resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
     conn = await ConnectToDatabase();
-    const query = await conn.query(`update users set password_reset_token_hash = $1, password_reset_expires_at = $2 where email = $3`, [resetTokenHash, resetTokenExpiresAt, normalizedEmail]);
+    const query = await conn.query(
+      `UPDATE users
+       SET password_reset_token_hash = $1,
+           password_reset_expires_at = $2,
+           password_reset_failure_count = 0
+       WHERE email = $3`,
+      [resetTokenHash, resetTokenExpiresAt, normalizedEmail]
+    );
     // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
     if (query.rowCount === 0) {
       return res.status(200).json();
@@ -396,7 +418,7 @@ authRouter.post('/api/auth/password-reset/request', async (req, res) => {
   }
 
   // URLの構築
-  const resetUrl = `${process.env.FRONTEND_BASE_URL}/password-reset/${resetToken}`;
+  const resetUrl = `${frontendBaseUrl}/password-reset/${resetToken}`;
   //TODO パスワードリセット要求のメールを送信する
   const mailSender = createMailSender();
   await mailSender.sendPasswordResetEmail(normalizedEmail, resetUrl);
@@ -423,9 +445,7 @@ authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
   }
 
   const MAX_RESET_FAILURES = 5;
-  // bcryptは非決定的（都度saltが変わる）なためWHERE句での一致検索に使えず、DB全件をcompareする必要があり非現実的。
-  // トークンは256bitの暗号学的乱数で総当たり不可能なため、決定的なSHA-256でハッシュ化してインデックス検索可能にする。
-  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const tokenHash = hashTokenForLookup(token);
   let conn: Client | null = null;
   try {
     conn = await ConnectToDatabase();
