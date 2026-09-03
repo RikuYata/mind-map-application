@@ -293,7 +293,21 @@ authRouter.post('/api/auth/login', async (req, res) => {
       [user.id]
     );
 
-    // TODO セッション数が多い場合は429を返す
+    // 同時有効セッション数の上限は5。超過分は最古のセッションから失効させる
+    const MAX_ACTIVE_SESSIONS = 5;
+    const activeSessions = await conn.query(
+      `SELECT id FROM sessions
+       WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > NOW()
+       ORDER BY created_at ASC`,
+      [user.id]
+    );
+    if ((activeSessions.rowCount ?? 0) >= MAX_ACTIVE_SESSIONS) {
+      const overflowCount = (activeSessions.rowCount ?? 0) - MAX_ACTIVE_SESSIONS + 1;
+      const staleSessionIds = activeSessions.rows.slice(0, overflowCount).map((row) => row.id);
+      await conn.query(`UPDATE sessions SET revoked_at = NOW() WHERE id = ANY($1)`, [staleSessionIds]);
+      await conn.query(`UPDATE access_tokens SET revoked_at = NOW() WHERE session_id = ANY($1) AND revoked_at IS NULL`, [staleSessionIds]);
+      await conn.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE session_id = ANY($1) AND revoked_at IS NULL`, [staleSessionIds]);
+    }
 
     // expressのセッションライブラリ"express-sessions"を使わない
     // https://expressjs.com/ja/resources/middleware/cookie-session/
