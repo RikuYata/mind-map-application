@@ -109,7 +109,7 @@
 - [x] reset token はハッシュ化して保存する（`password-reset/request` で bcrypt hash を保存）
 - [x] リセットトークンの有効期限は 30 分とする
 - [ ] 再発行時に既存未使用トークンを失効させる（現状は無条件で上書きのみ、明示的な失効ロジックなし）
-- [ ] 5 回失敗したらトークンを失効させる
+- [x] 5 回失敗したらトークンを失効させる（`FOR UPDATE` 行ロック下でトークン一致後の検証失敗を `password_reset_failure_count` に加算し、上限到達で `password_reset_token_hash` をクリア）
 - [ ] 同一アカウントの短時間連続発行をレート制限する
 - [x] `password-reset/confirm` の実装（SHA-256 トークン逆引き、パスワード更新、全端末セッション/トークン失効を実装済み）
 

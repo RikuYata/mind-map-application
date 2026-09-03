@@ -453,37 +453,52 @@ authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
     return res.status(400).json({ message: 'invalid request' });
   }
 
-  const passwordError = validatePassword(newPassword);
-  if (passwordError) {
-    return res.status(400).json({ message: passwordError });
-  }
-
   const MAX_RESET_FAILURES = 5;
   const tokenHash = hashTokenForLookup(token);
   let conn: Client | null = null;
   try {
     conn = await ConnectToDatabase();
+    await conn.query('BEGIN');
+    // FOR UPDATE で行ロックし、照合〜更新間の同一トークン二重使用(TOCTOU)を防ぐ
     const query = await conn.query(
       `SELECT id, password_reset_failure_count
       from users
       where password_reset_token_hash = $1
-      and password_reset_expires_at > NOW()`,
+      and password_reset_expires_at > NOW()
+      FOR UPDATE`,
       [tokenHash]
     );
 
     // 存在しないトークンと期限切れ・失効済みトークンを区別しない
     if (query.rowCount === 0) {
+      await conn.query('ROLLBACK');
       return res.status(400).json({ message: 'invalid or expired token' });
     }
 
     const user = query.rows[0];
     if (Number(user.password_reset_failure_count) >= MAX_RESET_FAILURES) {
+      await conn.query('ROLLBACK');
       return res.status(400).json({ message: 'invalid or expired token' });
+    }
+
+    // トークン一致後の後続検証。失敗時は failure_count を加算し、上限到達でトークンを失効させる
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) {
+      const nextFailureCount = Number(user.password_reset_failure_count) + 1;
+      if (nextFailureCount >= MAX_RESET_FAILURES) {
+        await conn.query(
+          `UPDATE users SET password_reset_failure_count = $1, password_reset_token_hash = NULL, password_reset_expires_at = NULL WHERE id = $2`,
+          [nextFailureCount, user.id]
+        );
+      } else {
+        await conn.query(`UPDATE users SET password_reset_failure_count = $1 WHERE id = $2`, [nextFailureCount, user.id]);
+      }
+      await conn.query('COMMIT');
+      return res.status(400).json({ message: passwordError });
     }
 
     const newHashedPassword = await bcrypt.hash(newPassword, saltRounds);
 
-    await conn.query('BEGIN');
     await conn.query(
       `UPDATE users
       set password_hash = $1,
