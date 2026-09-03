@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-08-14
-- Last updated: 2026-08-30
+- Last updated: 2026-09-03
+- Superseded by: 0009 (現行状態のサマリは 0009 を参照。本ドキュメントのチェックリストは実装レビューの詳細トラッキング用に維持)
 
 ## Context
 
@@ -25,6 +26,8 @@
 - `password-reset/request` は実装済み（reset token 生成・bcrypt ハッシュ化・30分有効期限・メール送信）になった。`password-reset/confirm` は引き続き未実装（501）。
 - ログイン失敗時の `failed_login_count` / `locked_until` は計算のみで DB へ UPDATE されておらず、アカウントロックが実質的に機能していない（重大な後退）。
 - logout ハンドラは Cookie のクリアのみを行い、`sessions` / `access_tokens` / `refresh_tokens` の revoke クエリが存在しない。盗まれた Cookie がログアウト後も有効なまま残る（重大な後退）。
+
+2026-09-03 時点でコードを再確認し、上記 3 点の後退はすべて解消されていることを確認した（`password-reset/confirm` 実装済み、`failed_login_count`/`locked_until` の永続化済み、logout での revoke クエリ実装済み）。詳細は下記チェックリストおよび ADR 0009 を参照。
 
 ## Decision
 
@@ -61,8 +64,8 @@
 - [x] session_id と access_token は HttpOnly / Secure / SameSite を設定する
 - [x] csrf_token は短命で、HttpOnly ではなくブラウザ JS から読める形にする
 - [x] 登録済みユーザーが存在しない場合は 401 を返す
-- [ ] パスワード不一致時は 401 を返し、failed_login_count を更新する（現状: `nextFailedCount` を計算するのみで DB へ UPDATE していないため、ロックが機能しない）
-- [ ] ロック時は 423 または 401 の扱いを明文化する（`locked_until` が永続化されないため 423 分岐に実質到達しない）
+- [x] パスワード不一致時は 401 を返し、failed_login_count を更新する（`UPDATE users SET failed_login_count = ...` で永続化済み）
+- [x] ロック時は 423 を返す（`locked_until` を永続化し、ログイン時に 423 分岐へ到達する）
 
 ### B. CSRF 対策
 - [x] Origin / Referer をすべての API リクエストに対して検証する
@@ -92,12 +95,12 @@
 ### E. セッション失効・ローテーション
 - [x] `POST /api/auth/session/refresh` は `requireValidSession` を経由させず、`requireAuthSession` + `csrfProtection` の後段に登録する（ADR 0005 Decision 11）
 - [x] refresh ハンドラ自身が `session_id` + `refresh_token` を `refresh_tokens` テーブルと照合する専用ロジックを持つ
-- [ ] logout API で session_id / access_token / refresh_token を失効させる（現状: Cookie クリアのみで `sessions`/`access_tokens`/`refresh_tokens` への revoke クエリが存在しない）
+- [x] logout API で session_id / access_token / refresh_token を失効させる（`revoked_at = NOW()` の UPDATE を Cookie クリアと同一トランザクションで実行）
 - [x] logout は冪等であり、対象 row が 0 件でも成功とみなす
 - [x] refresh API で refresh_token のローテーションを実装する
 - [x] 使用済みの古い refresh token を revoked_at で失効させる
 - [x] 新しい refresh token と access token を再発行する
-- [ ] 同一ユーザーの同時有効セッション数上限 5 を守る
+- [x] 同一ユーザーの同時有効セッション数上限 5 を守る（ログイン時に最古の超過セッションを自動失効）
 - [ ] パスワード変更時に全セッションを失効させる
 - [ ] 権限変更時に全セッションを失効させる
 
@@ -108,7 +111,7 @@
 - [ ] 再発行時に既存未使用トークンを失効させる（現状は無条件で上書きのみ、明示的な失効ロジックなし）
 - [ ] 5 回失敗したらトークンを失効させる
 - [ ] 同一アカウントの短時間連続発行をレート制限する
-- [ ] `password-reset/confirm` の実装（現状 501 のまま）
+- [x] `password-reset/confirm` の実装（SHA-256 トークン逆引き、パスワード更新、全端末セッション/トークン失効を実装済み）
 
 ### G. HTTP レスポンスとエラー設計
 - [x] 401 は未認証または認証失敗
