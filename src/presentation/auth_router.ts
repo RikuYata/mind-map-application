@@ -397,7 +397,7 @@ authRouter.post('/api/auth/password-reset/request', async (req, res) => {
   const { email } = req.body;
   // 型不正なemailはDBクエリに渡さず、存在しない場合と同様に扱う（列挙攻撃対策のレスポンスと一貫させる）
   if (typeof email !== 'string' || !email.trim()) {
-    return res.status(200).json();
+    return res.status(200).json({});
   }
 
   const normalizedEmail = normalizeEmail(email);
@@ -420,7 +420,7 @@ authRouter.post('/api/auth/password-reset/request', async (req, res) => {
     );
     // 「メールアドレス列挙攻撃」対策としてメールアドレスの存在有無や送信成否に関わらず常に同一のレスポンスを返す
     if (query.rowCount === 0) {
-      return res.status(200).json();
+      return res.status(200).json({});
     }
 
   } catch (error) {
