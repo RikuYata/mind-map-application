@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-27
-- Last updated: 2026-09-01
+- Last updated: 2026-09-06
 - Supersedes: 0005, 0006, 0007, 0008
 
 ## Context
@@ -66,13 +66,15 @@
 - [x] パスワードリセットのリクエスト発行（reset token 生成・ハッシュ化・30分有効期限・メール送信、メール列挙攻撃対策として常に同一レスポンス）
 - [x] `password-reset/confirm`（SHA-256によるトークン照合、5回失敗でトークン無効化、パスワード更新後の全セッション・トークン即時失効）
 - [x] logout ハンドラが `sessions` / `access_tokens` / `refresh_tokens` を `revoked_at = NOW()` で失効させる（Cookie クリアと合わせてサーバー側セッションも無効化）
+- [x] 同一ユーザーの同時有効セッション数上限 5 の強制（ログイン時に最古の超過セッションを自動失効）
+- [x] パスワード変更時の全セッション即時失効（`auth_version` インクリメント + sessions/access_tokens/refresh_tokens の revoke）
 
 ### Known regressions (要修正)
 - [x] ログインのロック更新クエリが正規化前の `email` を条件に使用しており、`normalizedEmail` に統一する必要がある
 
 ### Deferred / future work
 - [ ] リセットトークンの再発行時の既存トークン失効、レート制限
-- [ ] 同一ユーザーの同時有効セッション数上限の強制
+- [ ] 権限変更時の全セッション失効（ロール/権限概念自体が未導入）
 - [x] すべての操作に対するノード単位の所有者確認の完全実装
 - [ ] 監査保持ポリシーの自動化とクリーンアップジョブの整備
 

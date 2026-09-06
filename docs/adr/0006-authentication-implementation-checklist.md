@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-14
-- Last updated: 2026-09-03
+- Last updated: 2026-09-06
 - Superseded by: 0009 (現行状態のサマリは 0009 を参照。本ドキュメントのチェックリストは実装レビューの詳細トラッキング用に維持)
 
 ## Context
@@ -101,8 +101,8 @@
 - [x] 使用済みの古い refresh token を revoked_at で失効させる
 - [x] 新しい refresh token と access token を再発行する
 - [x] 同一ユーザーの同時有効セッション数上限 5 を守る（ログイン時に最古の超過セッションを自動失効）
-- [ ] パスワード変更時に全セッションを失効させる
-- [ ] 権限変更時に全セッションを失効させる
+- [x] パスワード変更時に全セッションを失効させる（`password-reset/confirm` で `auth_version` インクリメントおよび sessions/access_tokens/refresh_tokens の revoke を実装済み）
+- [ ] 権限変更時に全セッションを失効させる（ロール/権限概念自体が現行スキーマに未導入のため対象機能なし）
 
 ### F. パスワード / リセット実装
 - [x] パスワードは bcrypt でハッシュ化して保存する
@@ -117,13 +117,13 @@
 - [x] 401 は未認証または認証失敗
 - [x] 403 は認証済みだが権限がない
 - [x] 404 は対象が存在しない
-- [ ] エラーオブジェクトそのものをレスポンスに出力しない
-- [ ] 内部エラーはサーバーログへ記録し、外部には固定メッセージのみ返す
+- [x] エラーオブジェクトそのものをレスポンスに出力しない（全ハンドラで固定メッセージのみ返却済み）
+- [x] 内部エラーはサーバーログへ記録し、外部には固定メッセージのみ返す（`console.error` でログ記録の上、500 は固定メッセージ）
 
 ### H. DB とスキーマ整合
 - [x] sessions, access_tokens, refresh_tokens の使い方が ADR と一致している
 - [x] revoked_at, replaced_by_token_hash, last_used_at などの監査項目が利用されている
-- [ ] auth_version / session_version / revoked_session_version の概念が実際の実装と整合する（カラムは存在するが、パスワード変更時/権限変更時の全端末失効ロジックが未実装のため、アプリケーションコードから未参照）
+- [x] auth_version / session_version / revoked_session_version の概念が実際の実装と整合する（`password-reset/confirm` での `auth_version` インクリメント、認証ミドルウェア・refresh ハンドラでの `session_version` 不一致検知により実運用で参照されている）
 - [x] mind_maps.owner_id が新規作成時に必ず作成者の user_id を設定する
 
 ## Consequences
