@@ -108,11 +108,13 @@ export const requireValidSession = async (req: any, res: any, next: NextFunction
   try {
     conn = await ConnectToDatabase();
     const query = await conn.query(
-      `SELECT s.user_id, a.token_hash, a.expires_at, a.revoked_at
+      `SELECT s.user_id, s.session_version, u.auth_version, a.token_hash, a.expires_at, a.revoked_at
        FROM sessions s
        JOIN access_tokens a
          ON a.session_id = s.id
         AND a.user_id = s.user_id
+       JOIN users u
+         ON u.id = s.user_id
        WHERE s.id = $1
          AND s.revoked_at IS NULL
          AND s.expires_at > NOW()
@@ -127,6 +129,18 @@ export const requireValidSession = async (req: any, res: any, next: NextFunction
     }
 
     const accessTokenRow = query.rows[0];
+
+    // パスワード変更等でauth_versionが進んでいれば、revoked_at漏れがあってもここで拒否する
+    if (Number(accessTokenRow.session_version) !== Number(accessTokenRow.auth_version)) {
+      await conn.query(
+        `UPDATE sessions SET revoked_at = NOW(), revoked_session_version = $2 WHERE id = $1 AND revoked_at IS NULL`,
+        [sessionId, accessTokenRow.session_version]
+      );
+      await conn.query(`UPDATE access_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`, [sessionId]);
+      await conn.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`, [sessionId]);
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
     const isTokenValid = await bcrypt.compare(accessToken, accessTokenRow.token_hash);
     if (!isTokenValid) {
       return res.status(401).json({ message: 'Unauthorized' });
@@ -255,7 +269,7 @@ authRouter.post('/api/auth/login', async (req, res) => {
   try {
     //メールとパスワード取得
     conn = await ConnectToDatabase();
-    const ret1 = await conn.query(`select id, password_hash, failed_login_count, locked_until from users where email = $1`, [normalizedEmail]);
+    const ret1 = await conn.query(`select id, password_hash, failed_login_count, locked_until, auth_version from users where email = $1`, [normalizedEmail]);
     // メールが存在するか？
     if (ret1.rowCount === 0) {
       return res.status(401).json({ message: `specified email ${normalizedEmail} not exist` });
@@ -271,6 +285,7 @@ authRouter.post('/api/auth/login', async (req, res) => {
     // パスワードがあっているか？
     const isPasswordMatch = await bcrypt.compare(password, user.password_hash);
     if (!isPasswordMatch) {
+      // PEND: 指数バックオフ未実装。現状は5回失敗で一律15分ロックのみ（ADR 0005 Decision Drivers参照）
       // 失敗をカウント
       const nextFailedCount = Number(user.failed_login_count || 0) + 1;
       await conn.query(`update users set failed_login_count = $1 where email = $2`, [nextFailedCount, normalizedEmail]);
@@ -324,8 +339,10 @@ authRouter.post('/api/auth/login', async (req, res) => {
     const sessionId = crypto.randomBytes(32).toString('hex');
     // 7日
     const sessionExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    // 発行時点のauth_versionをsession_versionとして刻印し、以後の版数不一致判定に用いる
+    const sessionVersion = Number(user.auth_version);
     // 1. sessions に新しいセッション row を INSERT
-    const ret3 = await conn.query(`insert into sessions (id, user_id, expires_at) values ($1, $2, $3) returning id`, [sessionId, user.id, sessionExpiresAt]);
+    const ret3 = await conn.query(`insert into sessions (id, user_id, session_version, expires_at) values ($1, $2, $3, $4) returning id`, [sessionId, user.id, sessionVersion, sessionExpiresAt]);
     if (ret3.rowCount === 0) {
       return res.status(500).json({ message: 'Internal Server Error' });
     }
@@ -509,6 +526,8 @@ authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
       [newHashedPassword, user.id]
     );
 
+    // auth_versionを進め、revoked_atの更新漏れがあっても版数不一致で認証を拒否できるようにする
+    await conn.query(`UPDATE users SET auth_version = auth_version + 1 WHERE id = $1`, [user.id]);
     // パスワード変更時は全端末のセッションを即時失効させる
     await conn.query(`UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, [user.id]);
     await conn.query(`UPDATE access_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, [user.id]);
@@ -546,11 +565,13 @@ authRouter.post('/api/auth/session/refresh', async (req, res) => {
   try {
     conn = await ConnectToDatabase();
     const query = await conn.query(
-      `SELECT s.user_id, r.id AS refresh_token_id, r.token_hash, r.rotation_counter
+      `SELECT s.user_id, s.session_version, u.auth_version, r.id AS refresh_token_id, r.token_hash, r.rotation_counter
        FROM sessions s
        JOIN refresh_tokens r
          ON r.session_id = s.id
         AND r.user_id = s.user_id
+       JOIN users u
+         ON u.id = s.user_id
        WHERE s.id = $1
          AND s.revoked_at IS NULL
          AND s.expires_at > NOW()
@@ -560,6 +581,17 @@ authRouter.post('/api/auth/session/refresh', async (req, res) => {
       [req.cookies.session_id]);
 
     if (query.rowCount === 0) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    // パスワード変更等でauth_versionが進んでいれば、revoked_at漏れがあってもここで拒否する
+    if (Number(query.rows[0].session_version) !== Number(query.rows[0].auth_version)) {
+      await conn.query(
+        `UPDATE sessions SET revoked_at = NOW(), revoked_session_version = $2 WHERE id = $1 AND revoked_at IS NULL`,
+        [req.cookies.session_id, query.rows[0].session_version]
+      );
+      await conn.query(`UPDATE access_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`, [req.cookies.session_id]);
+      await conn.query(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE session_id = $1 AND revoked_at IS NULL`, [req.cookies.session_id]);
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
