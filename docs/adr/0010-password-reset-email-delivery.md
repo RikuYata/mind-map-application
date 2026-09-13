@@ -45,15 +45,14 @@
    - 送信元ドメインには SPF / DKIM を設定し、DMARC も可能な範囲で設定する。
 2. 開発・テスト環境では実メール送信を行わない。
    - メール送信処理はインターフェースで抽象化し、環境ごとに実装を差し替える。
-   - 開発環境では、送信内容（リセットURLを含む）をログ/コンソールに出力するだけの実装を使う。
-   - ローカルでの見た目確認が必要な場合は、MailDev / Mailhog のようなローカルSMTPキャッチャーの導入を検討する。
+   - 開発環境では、MailDev（ローカルSMTPキャッチャー、docker-compose管理）宛にSMTP経由で実送信し、Web UI（`http://localhost:1080`）でメール内容を確認する。
 3. メール送信の抽象化インターフェースを設ける。
    ```ts
    interface MailSender {
      sendPasswordResetEmail(to: string, resetUrl: string): Promise<void>;
    }
    ```
-   - 本番実装（例: `ResendMailSender`）と開発実装（例: `ConsoleMailSender`）をDIで切り替える。
+   - 本番実装（例: `ResendMailSender`）と開発実装（`SmtpMailSender`、MailDev宛）をDIで切り替える。
    - `MailSender` はURLを受け取って送信するだけの責務に留める（URL構築は行わない）。
 4. リセットURLの構築は呼び出し側（router/サービス層）が担い、環境ごとのフロントエンドドメインは環境変数 `FRONTEND_BASE_URL` から取得する。
    - `resetUrl = `${process.env.FRONTEND_BASE_URL}/password-reset/${token}`` のように、トークンはパスパラメータとして埋め込む。
@@ -93,7 +92,7 @@
 ## Rollout Plan
 
 1. `.env` に `FRONTEND_BASE_URL`（開発時は `http://localhost:5173`）を追加する。
-2. 開発環境向けに `ConsoleMailSender`（ログ/コンソール出力のみ）を実装し、リセット機能全体を先に完成させる。router側で `FRONTEND_BASE_URL` と `/password-reset/:token` からリセットURLを組み立てる。
+2. 開発環境向けに `SmtpMailSender`（MailDev宛にnodemailerでSMTP送信）を実装し、リセット機能全体を先に完成させる。router側で `FRONTEND_BASE_URL` と `/password-reset/:token` からリセットURLを組み立てる。
 3. `authRouter` の `/api/auth/password-reset/request` に、`NODE_ENV !== 'production'` 時のみ `devResetUrl` をレスポンスへ追加する分岐を実装する。フロント側は `devResetUrl` があれば遷移する処理を追加する。
 4. 本番用プロバイダを1つ選定し、アカウント作成・送信元ドメインのDNS認証設定を行う。
 5. `MailSender` の本番実装を追加し、環境変数でプロバイダを切り替え可能にする。`FRONTEND_BASE_URL` を本番ドメインに変更するのみでリンクの向き先を切り替える。
@@ -103,7 +102,7 @@
 ## Verification Checklist
 
 - [x] 存在しないメールアドレスでリクエストしても200かつ同一レスポンス文言になるか。
-- [ ] 開発環境で実メール送信が行われず、ログ/コンソールでリセットURLを確認できるか。
+- [ ] 開発環境で実メール送信は行わず、MailDevのWeb UI（`http://localhost:1080`）でリセットURLを確認できるか。
 - [ ] 開発環境で出力されるリセットURLが `http://localhost:5173/password-reset/<token>` の形式（パスパラメータ）になっているか。
 - [ ] `FRONTEND_BASE_URL` 未設定時に安全にフェイルする（起動時エラー等）か。
 - [ ] 本番で送信元ドメインがSPF/DKIM認証済みであるか（メールヘッダで確認）。
