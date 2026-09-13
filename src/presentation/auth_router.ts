@@ -454,12 +454,7 @@ authRouter.post('/api/auth/password-reset/request', async (req, res) => {
   const mailSender = createMailSender();
   await mailSender.sendPasswordResetEmail(normalizedEmail, resetUrl);
 
-  // ⚠️本番厳禁 開発環境ではブラウザからリセットページに遷移させるため、bodyにリセットURLを付与する
-  const body: { message?: string; devResetUrl?: string } = {};
-  if (!isProduction) {
-    body.devResetUrl = resetUrl;
-  }
-  return res.status(200).json(body);
+  return res.status(200).json({});
 });
 
 authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
