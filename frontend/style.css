@@ -78,6 +78,20 @@ body {
   margin-bottom: 16px;
 }
 
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 320px;
+}
+
+.auth-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
 .mm-list {
   list-style: none;
   margin: 0;

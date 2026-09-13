@@ -1,5 +1,6 @@
 import deleteDangerIconUrl from "../assets/icon-delete-danger.svg";
 import renameIconUrl from "../assets/icon-rename.svg";
+import { requireSession } from "../auth_guard";
 import { showErrorToast, showSuccessToast } from "../toast";
 import { renderAppShell } from "./app_shell";
 
@@ -36,6 +37,10 @@ type PageElements = {
 };
 
 export async function init() {
+  if (!(await requireSession())) {
+    return;
+  }
+
   renderShell();
 
   const { listEl, emptyEl, inputEl, buttonEl, searchInputEl, clearButtonEl } = getRequiredElements();

@@ -16,7 +16,10 @@ async function main() {
     return;
   }
 
-  if (path === "/mind-maps") {
+  if (path === "/login") {
+    const { init } = await import("./pages/login");
+    await init();
+  } else if (path === "/mind-maps") {
     const { init } = await import("./pages/mind_map_list");
     await init();
   } else if (/^\/mind-maps\/[^/]+$/.test(path)) {

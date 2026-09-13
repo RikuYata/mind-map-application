@@ -1,5 +1,6 @@
 import MindElixir from "mind-elixir";
 import "mind-elixir/style.css";
+import { requireSession } from "../auth_guard";
 import { createNodeIdResolver, resolveAddChildSortOrder, resolveParentNodeId } from "../node_id_sync";
 import { showErrorToast, showSuccessToast } from "../toast";
 import { renderAppShell } from "./app_shell";
@@ -308,6 +309,10 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
 }
 
 export async function init() {
+  if (!(await requireSession())) {
+    return;
+  }
+
   const mindMapId = getMindMapIdFromUrl();
   if (!mindMapId) {
     return;
