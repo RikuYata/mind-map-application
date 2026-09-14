@@ -19,6 +19,13 @@ async function main() {
   if (path === "/login") {
     const { init } = await import("./pages/login");
     await init();
+  } else if (path === "/password-reset") {
+    const { init } = await import("./pages/password_reset");
+    await init();
+  } else if (/^\/password-reset\/[^/]+$/.test(path)) {
+    const token = path.split("/")[2];
+    const { init } = await import("./pages/password_reset");
+    await init(token);
   } else if (path === "/mind-maps") {
     const { init } = await import("./pages/mind_map_list");
     await init();
