@@ -34,7 +34,6 @@
 - MVPでは /mind-maps/new は必須ではない。
 - 将来、作成前に入力ステップを設ける場合に /mind-maps/new を追加可能。
 - 未認証状態で /mind-maps または /mind-maps/:mindMapsId にアクセスした場合は /login へ誘導する。
-- 会員登録後は /login へ遷移し、ログイン成功後に /mind-maps へ遷移する。
 - /login 画面に「パスワードをお忘れですか」等の導線を設け、/password-reset へ遷移させる。
 - パスワードリセットメール本文には `/password-reset/confirm?token=<resetToken>` の絶対URLを記載する（ADR 0010）。
 - /password-reset/confirm はトークンをURLクエリで受け取るが、DBにはトークンのハッシュのみ保存し、平文はURL経由でのみ伝播させる（ADR 0005 Decision 9 と同じ方針）。

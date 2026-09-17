@@ -16,7 +16,11 @@ async function main() {
     return;
   }
 
-  if (path === "/login") {
+  if (path === "/register") {
+    const { init } = await import("./pages/register");
+    await init();
+  }
+  else if (path === "/login") {
     const { init } = await import("./pages/login");
     await init();
   } else if (path === "/password-reset") {
