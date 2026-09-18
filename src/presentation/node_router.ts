@@ -2,7 +2,7 @@ import express, { NextFunction } from "express";
 
 import { NodeGateway } from "../dataaccess/node_gateway";
 import { ConnectToDatabase } from "../dataaccess/connection";
-import { requireAuthSession, requireValidSession } from "./auth_router";
+import { requireAuthSession, requireValidSession, csrfProtection } from "./auth_router";
 import { requireMindMapOwner as requireMindMapOwnerCheck, requireNodeOwner as requireNodeOwnerCheck } from "./resource_owner";
 
 export const nodeRouter = express.Router();
@@ -10,7 +10,7 @@ export const nodeRouter = express.Router();
 const nodeGateWay: NodeGateway = new NodeGateway();
 const maxSortOrder = 2147483647;
 
-nodeRouter.use(requireAuthSession, requireValidSession);
+nodeRouter.use(requireAuthSession, requireValidSession, csrfProtection);
 
 // :mindMapsId / :nodesId を含むルートは定義箇所を問わず必ずオーナー検証を通す（default deny）
 // Route::param()について

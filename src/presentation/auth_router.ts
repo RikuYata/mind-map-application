@@ -158,7 +158,7 @@ export const requireValidSession = async (req: any, res: any, next: NextFunction
   }
 };
 
-const csrfProtection = (
+export const csrfProtection = (
   req: any,
   res: any,
   next: any
@@ -545,9 +545,10 @@ authRouter.post('/api/auth/password-reset/confirm', async (req, res) => {
 
 //
 // ⚠️ ここから先が認証済み
+// 他routerに意図せず適用されないよう /api/auth に限定する
 //
-authRouter.use(requireAuthSession);
-authRouter.use(csrfProtection);
+authRouter.use('/api/auth', requireAuthSession);
+authRouter.use('/api/auth', csrfProtection);
 
 // アクセストークンのリフレッシュはアクセストークン失効後に行うため、アクセストークン検証前に処理する
 authRouter.post('/api/auth/session/refresh', async (req, res) => {
@@ -686,7 +687,7 @@ authRouter.post('/api/auth/session/refresh', async (req, res) => {
   }
 });
 
-authRouter.use(requireValidSession);
+authRouter.use('/api/auth', requireValidSession);
 
 authRouter.post('/api/auth/logout', async (req: any, res) => {
   const userId = req.user.id;

@@ -2,14 +2,14 @@ import express from "express"
 
 import { MindMapGateway } from "../dataaccess/mindmap_gateway";
 import { ConnectToDatabase } from "../dataaccess/connection";
-import { requireAuthSession, requireValidSession } from "./auth_router";
+import { requireAuthSession, requireValidSession, csrfProtection } from "./auth_router";
 import { requireMindMapOwner as requireMindMapOwnerCheck } from "./resource_owner";
 
 export const mindMapRouter = express.Router();
 
 const mindmapGateway = new MindMapGateway();
 
-mindMapRouter.use("/api/mind-maps", requireAuthSession, requireValidSession);
+mindMapRouter.use("/api/mind-maps", requireAuthSession, requireValidSession, csrfProtection);
 
 // :mindMapsId を含むルートは定義箇所を問わず必ずオーナー検証を通す（default deny）
 mindMapRouter.param("mindMapsId", async (req: any, res: any, next: any, mindMapsId: string) => {
