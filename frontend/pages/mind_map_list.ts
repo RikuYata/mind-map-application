@@ -1,6 +1,7 @@
 import deleteDangerIconUrl from "../assets/icon-delete-danger.svg";
 import renameIconUrl from "../assets/icon-rename.svg";
 import { requireSession } from "../auth_guard";
+import { csrfHeaders } from "../csrf";
 import { showErrorToast, showSuccessToast } from "../toast";
 import { renderAppShell } from "./app_shell";
 
@@ -288,6 +289,7 @@ async function createMindMap(name: string): Promise<MindMap> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders(),
     },
     body: JSON.stringify({
       name,
@@ -306,6 +308,7 @@ async function deleteMindMap(mindMapsId: string): Promise<void> {
     method: "DELETE",
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders(),
     },
   });
 
@@ -319,6 +322,7 @@ async function renameMindMap(mindMapsId: string, name: string): Promise<void> {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders(),
     },
     body: JSON.stringify({
       name,

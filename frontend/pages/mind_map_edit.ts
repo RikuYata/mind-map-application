@@ -1,6 +1,7 @@
 import MindElixir from "mind-elixir";
 import "mind-elixir/style.css";
 import { requireSession } from "../auth_guard";
+import { csrfHeaders } from "../csrf";
 import { createNodeIdResolver, resolveAddChildSortOrder, resolveParentNodeId } from "../node_id_sync";
 import { showErrorToast, showSuccessToast } from "../toast";
 import { renderAppShell } from "./app_shell";
@@ -117,6 +118,7 @@ async function AddNode(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders(),
     },
     body: JSON.stringify(payload),
   });
@@ -139,6 +141,7 @@ async function RemoveNode(
     method: "DELETE",
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders(),
     },
   });
 
@@ -156,6 +159,7 @@ async function EditNodeText(
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders(),
     },
     body: JSON.stringify(
       {
