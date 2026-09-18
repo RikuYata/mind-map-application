@@ -275,7 +275,8 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
         mind.undo();
         return;
       }
-      const nodeId = operation.objs[0]?.id ? String(operation.objs[0].id) : undefined;
+      const rawNodeId = operation.objs[0]?.id ? String(operation.objs[0].id) : undefined;
+      const nodeId = (await nodeIdResolver.resolveServerNodeId(operation.objs[0])) ?? rawNodeId;
       if (!nodeId) {
         mind.undo();
         showErrorToast("ノードIDの取得に失敗しました。もう一度お試しください。");
@@ -295,7 +296,9 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
     if (operation.name === "finishEdit") {
       // テキストの編集が完了した
       // 具体的な動作: テキスト編集後 Enter, Tab, カーソルを外に移す 
-      const nodeId = operation.obj.id ? String(operation.obj.id) : undefined;
+      // 追加直後の確定編集はサーバーID解決前に発火しうるため、解決を待つ
+      const rawNodeId = operation.obj.id ? String(operation.obj.id) : undefined;
+      const nodeId = (await nodeIdResolver.resolveServerNodeId(operation.obj)) ?? rawNodeId;
       if (!nodeId) {
         showErrorToast("ノードIDの取得に失敗しました。もう一度お試しください。");
         return;
