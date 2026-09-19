@@ -114,6 +114,7 @@ async function AddNode(
 
   console.debug("AddNode request", { mindMapId, payload });
 
+  // 作成直後にリロード/離脱されてもリクエストが破棄されないようkeepaliveを付与
   const response = await fetch(`/api/mind-maps/${mindMapId}/nodes`, {
     method: "POST",
     headers: {
@@ -121,6 +122,7 @@ async function AddNode(
       ...csrfHeaders(),
     },
     body: JSON.stringify(payload),
+    keepalive: true,
   });
 
   const responseText = await response.text();
