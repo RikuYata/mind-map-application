@@ -229,11 +229,8 @@ authRouter.post('/api/auth/register', async (req, res) => {
     // postgresqlエラーコード一覧
     // https://www.postgresql.org/docs/18/errcodes-authRouterendix.html
     if (error?.code === '23505') {
-      // HTTPステータスコード409について
-      // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Status/409
-      // HTTP 409 Conflict はクライアントエラーレスポンスのステータスコードで、
-      // リクエストが現在のサーバーの状態と競合したことを示します。
-      return res.status(409).json({
+      // ユーザーの存在有無を漏洩しないために統一したステータスコード400を返す
+      return res.status(400).json({
         message: 'email is already registered',
       });
     }
