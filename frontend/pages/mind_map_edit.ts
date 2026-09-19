@@ -210,7 +210,7 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
   const nodeIdResolver = createNodeIdResolver();
 
   mind.bus.addListener("operation", async (operation) => {
-    if (operation.name === "addChild") {
+    if (operation.name === "addChild" || operation.name === "insertSibling") {
       const localId = String(operation.obj.id);
       const parentNode = operation.obj.parent as { id?: string | number; children?: unknown[] } | undefined;
       const parentIdCandidate = parentNode?.id ?? (typeof operation.obj.parent === "string" ? operation.obj.parent : undefined) ?? (operation.obj.parent && typeof operation.obj.parent === "object" ? (operation.obj.parent as { id?: string | number }).id : undefined);
