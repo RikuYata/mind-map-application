@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import express from "express";
 import type { Server } from "http";
 import { Client } from "pg";
@@ -33,10 +33,13 @@ describe("POST /api/auth/register", () => {
   });
 
   afterAll(async () => {
-    await conn.query(`delete from users where email = $1`, [testEmail]);
     await conn.end();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
+
+  afterEach(async () => {
+    await conn.query(`delete from users`)
+  })
 
   test("有効なemail/passwordで登録すると201とnormalizedEmailを返す", async () => {
     const res = await fetch(`${baseUrl}/api/auth/register`, {
@@ -78,4 +81,86 @@ describe("POST /api/auth/register", () => {
 
     expect(res.status).toBe(403);
   });
+
+  test("email形式不正で400", async () => {
+    const res = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email: "short-passwsmpleom", password: "shortshort" }),
+    },);
+
+    expect(res.status).toBe(400);
+  })
+
+  test("email欠落/非string型で400", async () => {
+    const res = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email: 12345, password: "password123" })
+    });
+
+    expect(res.status).toBe(400);
+  })
+
+  test("Content-Type が application/json でない場合 400", async () => {
+    const res = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ testEmail, password: "password123" })
+    });
+
+    expect(res.status).toBe(400);
+  })
+
+  test("既存メールと重複登録で 400", async () => {
+    await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email: testEmail, password: "password123" })
+    });
+    const res = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email: testEmail, password: "password123" })
+    });
+
+    expect(res.status).toBe(400);
+  })
+
+  test("email正規化（前後空白・大文字小文字）が重複判定にも反映される", async () => {
+    await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email: testEmail, password: "password123" })
+    });
+    const res = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email: testEmail.toUpperCase(), password: "password123" })
+    });
+
+    expect(res.status).toBe(400);
+  })
+
 });
