@@ -255,6 +255,8 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
       }
 
       if (!parentId) {
+        rejectAddNodeId(new Error("親ノードのID取得に失敗しました"));
+        nodeIdResolver.clearPendingNodeId(operation.obj);
         mind.undo();
         showErrorToast("親ノードのID取得に失敗しました。もう一度お試しください。");
         return;
@@ -262,11 +264,11 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
 
       // サーバー側でノードIDを採番する。フロントとサーバーの処理を不可分にするため。
       const localNodeId = String(operation.obj.id ?? "");
-      const addNodePromise = AddNode(mindMapId, parentId, text, sortOrder).then((node) => node.id);
-      nodeIdResolver.trackPendingNodeId(operation.obj, addNodePromise);
 
       try {
-        const serverNodeId = await addNodePromise;
+        const node = await AddNode(mindMapId, parentId, text, sortOrder);
+        const serverNodeId = node.id;
+        resolveAddNodeId(serverNodeId);
         if (localNodeId) {
           nodeIdResolver.trackResolvedNodeId(localNodeId, serverNodeId);
         }
@@ -274,6 +276,7 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
         operation.obj.id = serverNodeId;
       }
       catch (error) {
+        rejectAddNodeId(error);
         mind.undo();
         showErrorToast("ノードの追加に失敗しました。もう一度お試しください。");
       } finally {
