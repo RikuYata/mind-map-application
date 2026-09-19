@@ -212,6 +212,17 @@ function setupOperationListener(mind: MindElixir, mindMapId: string) {
   mind.bus.addListener("operation", async (operation) => {
     if (operation.name === "addChild" || operation.name === "insertSibling") {
       const localId = String(operation.obj.id);
+      // 親ID解決やfetch開始前にeditTopicが同期的に走り、その間に確定編集が発火しうるため、
+      // pending登録だけは他の処理より先に同期で行っておく
+      let resolveAddNodeId!: (id: string) => void;
+      let rejectAddNodeId!: (error: unknown) => void;
+      const addNodePromise = new Promise<string>((resolve, reject) => {
+        resolveAddNodeId = resolve;
+        rejectAddNodeId = reject;
+      });
+      addNodePromise.catch(() => { /* 未消費rejectionの警告防止。実際のハンドリングは下のcatch節で行う */ });
+      nodeIdResolver.trackPendingNodeId(operation.obj, addNodePromise);
+
       const parentNode = operation.obj.parent as { id?: string | number; children?: unknown[] } | undefined;
       const parentIdCandidate = parentNode?.id ?? (typeof operation.obj.parent === "string" ? operation.obj.parent : undefined) ?? (operation.obj.parent && typeof operation.obj.parent === "object" ? (operation.obj.parent as { id?: string | number }).id : undefined);
       let parentId = await resolveParentNodeId(parentNode ?? parentIdCandidate, nodeIdResolver);
