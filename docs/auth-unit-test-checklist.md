@@ -14,17 +14,17 @@
 - [x] email正規化（前後空白・大文字小文字）が重複判定にも反映される
 
 ## 2. POST /api/auth/login
-- [ ] 正しい email/password で 200 + Set-Cookie（session_id, access_token, refresh_token, csrf_token）
-- [ ] Cookie属性: HttpOnly, Secure(本番相当), SameSite=Lax, 各maxAgeが仕様通り（session/refresh=7日, access=15分）
-- [ ] 未登録emailで 401
-- [ ] パスワード不一致で 401 + failed_login_count が加算される
-- [ ] 失敗5回でアカウントロック（locked_until設定）+ 423
-- [ ] ロック中のログイン試行は 423
-- [ ] ロック解除後（locked_until経過後）は再度ログイン試行可能
-- [ ] ログイン成功時に failed_login_count / locked_until がリセットされる
-- [ ] 同時有効セッション数が5を超える場合、最古セッションが失効する（sessions/access_tokens/refresh_tokensすべてrevoked_at設定）
-- [ ] Origin/Referer不正で 403
-- [ ] Content-Type不正・email/password欠落で 400 or 401（実装の分岐通り）
+- [x] 正しい email/password で 200 + Set-Cookie（session_id, access_token, refresh_token, csrf_token）
+- [x] Cookie属性: HttpOnly, Secure(本番相当), SameSite=Lax, 各maxAgeが仕様通り（session/refresh=7日, access=15分）
+- [x] 未登録emailで 401
+- [x] パスワード不一致で 401 + failed_login_count が加算される
+- [x] 失敗5回でアカウントロック（locked_until設定）+ 423
+- [x] ロック中のログイン試行は 423
+- [x] ロック解除後（locked_until経過後）は再度ログイン試行可能
+- [x] ログイン成功時に failed_login_count / locked_until がリセットされる
+- [x] 同時有効セッション数が5を超える場合、最古セッションが失効する（sessions/access_tokens/refresh_tokensすべてrevoked_at設定）
+- [x] Origin/Referer不正で 403
+- [x] Content-Type不正・email/password欠落で 400 or 401（実装の分岐通り）
 
 ## 3. CSRF対策 (`csrfProtection`)
 - [ ] GET/HEAD/OPTIONSはCSRFチェックをスキップする
