@@ -24,7 +24,8 @@ describe("POST /api/auth/register", () => {
   });
 
   afterEach(async () => {
-    await conn.query(`delete from users`)
+    // 他テストファイルが共有DBに作成した行を巻き込まないよう自テストの行のみ削除
+    await conn.query(`delete from users where email like $1`, [`${testEmail.split("@")[0].replace(/[+-].*$/, "")}%@example.com`])
   })
 
   test("有効なemail/passwordで登録すると201とnormalizedEmailを返す", async () => {
