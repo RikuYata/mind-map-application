@@ -1,15 +1,18 @@
-import { METHODS, Server } from "http";
 import { describe } from "node:test";
 import { Client } from "pg";
+import type { Server } from "http";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import express from "express";
-import { authRouter } from "../../../src/presentation/auth_router";
-import { resolve } from "dns";
-import { features } from "process";
 
 import "dotenv/config"
 
-import { ConnectToDatabase } from "../../../src/dataaccess/connection";
+import {
+  COOKIE_NAMES,
+  extractMaxAge,
+  findCookie,
+  JSON_HEADERS,
+  setupAuthTestServer,
+  teardownAuthTestServer,
+} from "./test_helpers";
 
 // /api/auth/loginの試作テスト
 // ⚠️ 前提: DATABASE_URLが有効なPostgreSQLを指していると(docker-compose起動済み)
@@ -21,30 +24,14 @@ describe("POST /api/auth/login", () => {
   const testEmail = `register-test-${Date.now()}@example.com`;
   const testPassword = "password1234";
 
-  const cookieNameList: string[] = ["session_id", "access_token", "refresh_token"];
-
-  const findCookie = (name: string, cookies: string[]) =>
-    cookies.find((c) => c.startsWith(`${name}=`));
+  const cookieNameList: string[] = [...COOKIE_NAMES];
 
   beforeAll(async () => {
-    const app = express();
-    app.use(express.json());
-    app.use(authRouter);
+    ({ server, baseUrl, conn } = await setupAuthTestServer());
 
-    await new Promise<void>((resolve) => {
-      server = app.listen(0, resolve);
-    });
-    const address = server.address();
-    const port = typeof address === "object" && address ? address.port : 0;
-    baseUrl = `http://localhost:${port}`;
-
-    conn = await ConnectToDatabase();
     await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: testPassword })
     });
 
@@ -52,18 +39,13 @@ describe("POST /api/auth/login", () => {
 
   afterAll(async () => {
     await conn.query(`delete from users where email = $1`, [testEmail]);
-    await conn.end();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardownAuthTestServer({ server, baseUrl, conn });
   })
 
   test("正しい email/password で 200 + Set-Cookie", async () => {
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: testPassword })
     });
 
@@ -98,19 +80,11 @@ describe("POST /api/auth/login", () => {
   test("Cookie属性: HttpOnly, Secure(本番相当), SameSite=Lax, 各maxAgeが仕様通り（session/refresh=7日, access=15分）", async () => {
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: testPassword })
     });
 
     const setCookies = res.headers.getSetCookie();
-
-    const extractMaxAge = (cookie: string | undefined): number => {
-      const match = cookie?.match(/Max-Age=(\d+)/i);
-      return match ? Number(match[1]) : NaN;
-    };
 
     for (const name of cookieNameList) {
       const cookie = findCookie(name, setCookies);
@@ -133,10 +107,7 @@ describe("POST /api/auth/login", () => {
   test("未登録emailで 401", async () => {
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173"
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: "efjaeofe@example.com", password: "fjaeofje" })
 
     });
@@ -148,10 +119,7 @@ describe("POST /api/auth/login", () => {
   test(" パスワード不一致で 401 + failed_login_count が加算される", async () => {
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: "fsdafafsd" })
     });
 
@@ -166,10 +134,7 @@ describe("POST /api/auth/login", () => {
     for (let i = 0; i < 5; i++) {
       res = await fetch(`${baseUrl}/api/auth/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: "http://localhost:5173",
-        },
+        headers: JSON_HEADERS,
         body: JSON.stringify({ email: testEmail, password: "fsdafafsd" })
       });
 
@@ -186,20 +151,14 @@ describe("POST /api/auth/login", () => {
     for (let i = 0; i < 5; i++) {
       await fetch(`${baseUrl}/api/auth/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: "http://localhost:5173",
-        },
+        headers: JSON_HEADERS,
         body: JSON.stringify({ email: testEmail, password: "fsdafafsd" })
       });
 
     }
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: testPassword })
     });
 
@@ -211,10 +170,7 @@ describe("POST /api/auth/login", () => {
     for (let i = 0; i < 5; i++) {
       await fetch(`${baseUrl}/api/auth/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: "http://localhost:5173",
-        },
+        headers: JSON_HEADERS,
         body: JSON.stringify({ email: testEmail, password: "fsdafafsd" })
       });
     }
@@ -224,10 +180,7 @@ describe("POST /api/auth/login", () => {
 
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: testPassword })
     });
 
@@ -242,10 +195,7 @@ describe("POST /api/auth/login", () => {
     for (let i = 0; i < 6; i++) {
       await fetch(`${baseUrl}/api/auth/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: "http://localhost:5173",
-        },
+        headers: JSON_HEADERS,
         body: JSON.stringify({ email: testEmail, password: testPassword })
       });
     }

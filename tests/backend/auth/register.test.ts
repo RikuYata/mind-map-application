@@ -1,12 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import express from "express";
 import type { Server } from "http";
 import { Client } from "pg";
 
 import "dotenv/config";
 
-import { authRouter } from "../../../src/presentation/auth_router";
-import { ConnectToDatabase } from "../../../src/dataaccess/connection";
+import { JSON_HEADERS, setupAuthTestServer, teardownAuthTestServer } from "./test_helpers";
 
 // /api/auth/register の試作テスト
 // 前提: DATABASE_URLが有効なPostgreSQLを指していること（docker-compose起動済み）
@@ -18,23 +16,11 @@ describe("POST /api/auth/register", () => {
   const testEmail = `register-test-${Date.now()}@example.com`;
 
   beforeAll(async () => {
-    const app = express();
-    app.use(express.json());
-    app.use(authRouter);
-
-    await new Promise<void>((resolve) => {
-      server = app.listen(0, resolve);
-    });
-    const address = server.address();
-    const port = typeof address === "object" && address ? address.port : 0;
-    baseUrl = `http://localhost:${port}`;
-
-    conn = await ConnectToDatabase();
+    ({ server, baseUrl, conn } = await setupAuthTestServer());
   });
 
   afterAll(async () => {
-    await conn.end();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await teardownAuthTestServer({ server, baseUrl, conn });
   });
 
   afterEach(async () => {
@@ -44,10 +30,7 @@ describe("POST /api/auth/register", () => {
   test("有効なemail/passwordで登録すると201とnormalizedEmailを返す", async () => {
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: `  ${testEmail.toUpperCase()}  `, password: "password123" }),
     });
 
@@ -59,10 +42,7 @@ describe("POST /api/auth/register", () => {
   test("パスワードが8文字未満なら400を返す", async () => {
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: "short-password@example.com", password: "short" }),
     });
 
@@ -85,10 +65,7 @@ describe("POST /api/auth/register", () => {
   test("email形式不正で400", async () => {
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: "short-passwsmpleom", password: "shortshort" }),
     },);
 
@@ -98,10 +75,7 @@ describe("POST /api/auth/register", () => {
   test("email欠落/非string型で400", async () => {
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: 12345, password: "password123" })
     });
 
@@ -124,18 +98,12 @@ describe("POST /api/auth/register", () => {
   test("既存メールと重複登録で 400", async () => {
     await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: "password123" })
     });
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: "password123" })
     });
 
@@ -145,18 +113,12 @@ describe("POST /api/auth/register", () => {
   test("email正規化（前後空白・大文字小文字）が重複判定にも反映される", async () => {
     await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail, password: "password123" })
     });
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "http://localhost:5173",
-      },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ email: testEmail.toUpperCase(), password: "password123" })
     });
 
