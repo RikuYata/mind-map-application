@@ -27,11 +27,11 @@
 - [x] Content-Type不正・email/password欠落で 400 or 401（実装の分岐通り）
 
 ## 3. CSRF対策 (`csrfProtection`)
-- [ ] GET/HEAD/OPTIONSはCSRFチェックをスキップする
-- [ ] state-changing (POST等) で cookie の csrf_token とヘッダー x-csrf-token が一致すれば通過
-- [ ] 一致しない場合 403
-- [ ] どちらか欠落している場合 403
-- [ ] 長さが異なるトークン同士でも安全に403判定される（timingSafeEqual前のlength比較）
+- [X] GET/HEAD/OPTIONSはCSRFチェックをスキップする
+- [x] state-changing (POST等) で cookie の csrf_token とヘッダー x-csrf-token が一致すれば通過
+- [x] 一致しない場合 403
+- [x] どちらか欠落している場合 403
+- [x] 長さが異なるトークン同士でも安全に403判定される（timingSafeEqual前のlength比較）
 
 ## 4. Origin/Referer検証 (`validateBrowserOrigin`)
 - [ ] Origin/Refererどちらも無い場合 403
