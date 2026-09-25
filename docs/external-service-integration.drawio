@@ -1,0 +1,92 @@
+<mxfile host="65bd71144e">
+    <diagram id="external-service-integration" name="外部サービス連携">
+        <mxGraphModel dx="799" dy="803" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=18;" value="外部サービス連携図（AWSデプロイ想定）" vertex="1">
+                    <mxGeometry height="30" width="520" x="40" y="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="user" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;" value="ユーザー" vertex="1">
+                    <mxGeometry height="80" width="40" x="20" y="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="browser" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="ブラウザ&lt;div&gt;Frontend（Vanilla TS + Vite）&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="90" width="220" x="150" y="195" as="geometry"/>
+                </mxCell>
+                <mxCell id="aws" parent="1" style="rounded=1;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;" value="AWS（本番環境）" vertex="1">
+                    <mxGeometry height="430" width="690" x="440" y="90" as="geometry"/>
+                </mxCell>
+                <mxCell id="hosting" parent="aws" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" value="Frontend配信 / Backend API&lt;div&gt;Express + TypeScript&lt;/div&gt;&lt;div style=&quot;color:#666;&quot;&gt;ホスティングサービスは未決定&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="100" width="270" x="45" y="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="database" parent="aws" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" value="PostgreSQL&lt;div&gt;ユーザー / セッション&lt;/div&gt;&lt;div&gt;マインドマップ / ノード&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="100" width="230" x="400" y="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="app-note" parent="aws" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="認証・認可&lt;br&gt;パスワードリセット要求" vertex="1">
+                    <mxGeometry height="85" width="180" x="45" y="275" as="geometry"/>
+                </mxCell>
+                <mxCell id="secret-note" parent="aws" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" value="APIキー等&lt;br&gt;環境変数 / Secret管理" vertex="1">
+                    <mxGeometry height="85" width="180" x="270" y="275" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-hosting-ses" edge="1" parent="aws" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=block;endFill=1;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" target="ses" value="メールAPI（候補）">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="950" y="160"/>
+                            <mxPoint x="950" y="198.75"/>
+                        </Array>
+                        <mxPoint x="315" y="160" as="sourcePoint"/>
+                        <mxPoint x="940" y="172.5" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="mail-candidates" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;fontStyle=1;" value="本番メール配信候補&lt;div style=&quot;color:#666;&quot;&gt;現時点では未確定。どちらか一方を選定&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="75" width="300" x="1220" y="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="resend" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="Resend&lt;div&gt;現行production実装&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="75" width="140" x="1220" y="270" as="geometry"/>
+                </mxCell>
+                <mxCell id="ses" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="Amazon SES&lt;div&gt;AWS配置時の候補&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="75" width="140" x="1420" y="270" as="geometry"/>
+                </mxCell>
+                <mxCell id="dns" parent="1" style="shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" value="送信元ドメインのDNS&lt;div&gt;SPF / DKIM / DMARC&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="85" width="300" x="1230" y="460" as="geometry"/>
+                </mxCell>
+                <mxCell id="dev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=14;" value="開発・テスト環境" vertex="1">
+                    <mxGeometry height="230" width="690" x="440" y="590" as="geometry"/>
+                </mxCell>
+                <mxCell id="smtp" parent="dev" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" value="SmtpMailSender&lt;div&gt;SMTP : 1025&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="75" width="220" x="45" y="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="maildev" parent="dev" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="MailDev&lt;div&gt;Web UI : http://localhost:1080&lt;/div&gt;&lt;div&gt;実メールは送信しない&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="95" width="250" x="420" y="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-user-browser" edge="1" parent="1" source="user" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="browser" value="操作">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-browser-hosting" edge="1" parent="1" source="browser" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="hosting" value="HTTPS">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-hosting-db" edge="1" parent="1" source="hosting" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="database" value="SQL">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-hosting-resend" edge="1" parent="1" source="hosting" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="resend" value="メールAPI">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-dns-resend" edge="1" parent="1" source="dns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=none;" target="resend" value="ドメイン認証">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-dns-ses" edge="1" parent="1" source="dns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=none;" target="ses" value="ドメイン認証">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-dev-smtp" edge="1" parent="1" source="smtp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;" target="maildev" value="開発時のメール送信">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="flow-hosting-dev" edge="1" parent="1" source="hosting" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=none;" target="smtp" value="実装切替（環境別）">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="補足&lt;div&gt;・パスワードリセットURLはメール本文で送信し、APIレスポンスには含めない&lt;/div&gt;&lt;div&gt;・Resend / Amazon SESの最終選定は未完了&lt;/div&gt;&lt;div&gt;・APIキーはリポジトリへコミットしない&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="150" width="340" x="1180" y="590" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
