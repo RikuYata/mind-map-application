@@ -206,6 +206,12 @@ function findParentNode(node: { id?: string | number; parent?: unknown } | undef
   return visit(rootNode);
 }
 
+function preventImeEnterFromFinishingEdit(event: KeyboardEvent) {
+  if (event.key === "Enter" && (event.isComposing || event.keyCode === 229)) {
+    event.stopPropagation();
+  }
+}
+
 function setupOperationListener(mind: MindElixir, mindMapId: string) {
   const nodeIdResolver = createNodeIdResolver();
 
@@ -350,6 +356,7 @@ export async function init() {
   editor.id = "mind-editor";
   editor.className = "mind-editor";
   main.appendChild(editor);
+  editor.addEventListener("keydown", preventImeEnterFromFinishingEdit, true);
 
   const mind = new MindElixir({
     el: "#mind-editor",
