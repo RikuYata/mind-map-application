@@ -49,25 +49,25 @@
 - [x] DBエラー発生時は 401 を返し、詳細をレスポンスに漏らさない
 
 ## 6. POST /api/auth/session/refresh
-- [ ] `requireValidSession` を経由せず `requireAuthSession` + `csrfProtection` 後段で動作する（アクセストークン失効後でも呼べる）
-- [ ] session_id または refresh_token cookie欠落で 401
-- [ ] refresh_tokenが期限切れ・失効済みで 401
-- [ ] session_version と auth_version 不一致時に全失効 + 401
-- [ ] 有効なrefresh_tokenと不一致（再利用検知）の場合、セッション全体を即時失効しCookieクリア + 401
-- [ ] 正常時、旧refresh_tokenがrevoked_at設定・replaced_by_token_hashが記録される
-- [ ] 正常時、rotation_counterがインクリメントされ新しいaccess_token/refresh_tokenが発行される
-- [ ] 正常時 200 + 新Cookieが返る
+- [x] `requireValidSession` を経由せず `requireAuthSession` + `csrfProtection` 後段で動作する（アクセストークン失効後でも呼べる）
+- [x] session_id または refresh_token cookie欠落で 401
+- [x] refresh_tokenが期限切れ・失効済みで 401
+- [x] session_version と auth_version 不一致時に全失効 + 401
+- [x] 有効なrefresh_tokenと不一致（再利用検知）の場合、セッション全体を即時失効しCookieクリア + 401
+- [x] 正常時、旧refresh_tokenがrevoked_at設定・replaced_by_token_hashが記録される
+- [x] 正常時、rotation_counterがインクリメントされ新しいaccess_token/refresh_tokenが発行される
+- [x] 正常時 200 + 新Cookieが返る
 
 ## 7. POST /api/auth/logout
-- [ ] 認証済みユーザーが呼ぶとsessions/access_tokens/refresh_tokensがrevoked_at設定される
-- [ ] 対象行が0件でも200を返す（冪等性）
-- [ ] 全Cookie（session_id, access_token, refresh_token, csrf_token）がクリアされる
-- [ ] 未認証状態で呼ぶと401（`requireValidSession`により保護）
+- [x] 認証済みユーザーが呼ぶとsessions/access_tokens/refresh_tokensがrevoked_at設定される
+- [x] 対象行が0件でも200を返す（冪等性）
+- [x] 全Cookie（session_id, access_token, refresh_token, csrf_token）がクリアされる
+- [x] 未認証状態で呼ぶと401（`requireValidSession`により保護）
 
 ## 8. GET /api/auth/me
-- [ ] 未認証で401
-- [ ] 認証済みで200 + email等ユーザー情報を返す
-- [ ] session失効後は401
+- [x] 未認証で401
+- [x] 認証済みで200 + email等ユーザー情報を返す
+- [x] session失効後は401
 
 ## 9. POST /api/auth/password-reset/request
 - [x] 存在するemailで200（トークン生成・bcryptハッシュ・30分有効期限を確認）
@@ -86,18 +86,18 @@
 - [x] FOR UPDATE行ロックにより同一トークンの同時使用（TOCTOU）が防止される（並行リクエストテスト）
 
 ## 11. 所有者認可 (`requireMindMapOwner` / `requireNodeOwner`)
-- [ ] `req.user.id` 未設定（未認証）で401
-- [ ] 対象mind_mapが存在しない場合404
-- [ ] owner_idが一致しないユーザーがアクセスすると403
-- [ ] owner_id一致で正常に`next()`が呼ばれる
-- [ ] `requireNodeOwner`: mind_map所有者チェック後、nodeがmindmap_id配下に存在しない場合404
-- [ ] `requireNodeOwner`: 他人のmind_map配下のnode idを流用してもアクセスできない（クロステナント検証）
-- [ ] DBエラー時は500を返し、詳細を漏らさない
+- [x] `req.user.id` 未設定（未認証）で401
+- [x] 対象mind_mapが存在しない場合404
+- [x] owner_idが一致しないユーザーがアクセスすると403
+- [x] owner_id一致で正常に`next()`が呼ばれる
+- [x] `requireNodeOwner`: mind_map所有者チェック後、nodeがmindmap_id配下に存在しない場合404
+- [x] `requireNodeOwner`: 他人のmind_map配下のnode idを流用してもアクセスできない（クロステナント検証）
+- [x] DBエラー時は500を返し、詳細を漏らさない
 
 ## 12. レスポンス設計共通観点
-- [ ] 401/403/404の使い分けが全エンドポイントで一貫している
-- [ ] 500時にerrorオブジェクトそのものを返さない（固定メッセージのみ）
-- [ ] 内部エラーはconsole.errorでログされる
+- [x] 401/403/404の使い分けが全エンドポイントで一貫している
+- [x] 500時にerrorオブジェクトそのものを返さない（固定メッセージのみ）
+- [x] 内部エラーはconsole.errorでログされる
 
 ## 未実装/既知ギャップ（ADR 0006参照、テスト対象外または将来対応）
 - リセットトークン再発行時の既存未使用トークン失効ロジック未実装
