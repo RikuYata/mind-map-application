@@ -34,19 +34,19 @@
 - [x] 長さが異なるトークン同士でも安全に403判定される（timingSafeEqual前のlength比較）
 
 ## 4. Origin/Referer検証 (`validateBrowserOrigin`)
-- [ ] Origin/Refererどちらも無い場合 403
-- [ ] 許可リスト外のOriginで 403
-- [ ] 許可リスト内のOriginで通過
-- [ ] Originが無くRefererのみ許可リスト内の場合に通過する（fallback挙動の確認）
-- [ ] 不正なURL文字列（URL構築失敗）で 403
+- [x] Origin/Refererどちらも無い場合 403
+- [x] 許可リスト外のOriginで 403
+- [x] 許可リスト内のOriginで通過
+- [x] Originが無くRefererのみ許可リスト内の場合に通過する（fallback挙動の確認）
+- [x] 不正なURL文字列（URL構築失敗）で 403
 
 ## 5. 認証ミドルウェア (`requireAuthSession` / `requireValidSession`)
-- [ ] session_id または access_token cookie が欠落していれば 401（`requireAuthSession`）
-- [ ] 有効なsession+access_tokenで `req.user.id` がセットされ次へ進む
-- [ ] session/access_tokenがDBに存在しない、または期限切れ・失効済みで 401
-- [ ] access_tokenのbcrypt比較が不一致なら 401
-- [ ] session_version と auth_version 不一致時、sessions/access_tokens/refresh_tokensを一括失効させたうえで 401
-- [ ] DBエラー発生時は 401 を返し、詳細をレスポンスに漏らさない
+- [x] session_id または access_token cookie が欠落していれば 401（`requireAuthSession`）
+- [x] 有効なsession+access_tokenで `req.user.id` がセットされ次へ進む
+- [x] session/access_tokenがDBに存在しない、または期限切れ・失効済みで 401
+- [x] access_tokenのbcrypt比較が不一致なら 401
+- [x] session_version と auth_version 不一致時、sessions/access_tokens/refresh_tokensを一括失効させたうえで 401
+- [x] DBエラー発生時は 401 を返し、詳細をレスポンスに漏らさない
 
 ## 6. POST /api/auth/session/refresh
 - [ ] `requireValidSession` を経由せず `requireAuthSession` + `csrfProtection` 後段で動作する（アクセストークン失効後でも呼べる）
