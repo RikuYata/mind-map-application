@@ -70,20 +70,20 @@
 - [ ] session失効後は401
 
 ## 9. POST /api/auth/password-reset/request
-- [ ] 存在するemailで200（トークン生成・bcryptハッシュ・30分有効期限を確認）
-- [ ] 存在しないemailでも200（列挙攻撃対策、レスポンス内容が同一であること）
-- [ ] email欠落・非string型で200（同様に区別しない）
-- [ ] メール送信処理が呼ばれる（mailSender呼び出しのモック検証）
-- [ ] 認証必須ミドルウェアより前段に配置されており未認証でも呼べる
+- [x] 存在するemailで200（トークン生成・bcryptハッシュ・30分有効期限を確認）
+- [x] 存在しないemailでも200（列挙攻撃対策、レスポンス内容が同一であること）
+- [x] email欠落・非string型で200（同様に区別しない）
+- [x] メール送信処理が呼ばれる（mailSender呼び出しのモック検証）
+- [x] 認証必須ミドルウェアより前段に配置されており未認証でも呼べる
 
 ## 10. POST /api/auth/password-reset/confirm
-- [ ] 有効なtoken+newPasswordで200、password_hash更新・トークンクリアを確認
-- [ ] 無効/期限切れtokenで400（存在しない場合と区別しないメッセージ）
-- [ ] 失敗回数上限(5回)到達でトークン失効、以降400
-- [ ] newPasswordバリデーション失敗時、failure_countが加算される
-- [ ] 成功時 auth_version がインクリメントされる
-- [ ] 成功時、対象ユーザーの全sessions/access_tokens/refresh_tokensが失効する（他端末含む）
-- [ ] FOR UPDATE行ロックにより同一トークンの同時使用（TOCTOU）が防止される（並行リクエストテスト）
+- [x] 有効なtoken+newPasswordで200、password_hash更新・トークンクリアを確認
+- [x] 無効/期限切れtokenで400（存在しない場合と区別しないメッセージ）
+- [x] 失敗回数上限(5回)到達でトークン失効、以降400
+- [x] newPasswordバリデーション失敗時、failure_countが加算される
+- [x] 成功時 auth_version がインクリメントされる
+- [x] 成功時、対象ユーザーの全sessions/access_tokens/refresh_tokensが失効する（他端末含む）
+- [x] FOR UPDATE行ロックにより同一トークンの同時使用（TOCTOU）が防止される（並行リクエストテスト）
 
 ## 11. 所有者認可 (`requireMindMapOwner` / `requireNodeOwner`)
 - [ ] `req.user.id` 未設定（未認証）で401
