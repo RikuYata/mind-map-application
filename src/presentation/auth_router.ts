@@ -16,8 +16,10 @@ const cookieParser = require('cookie-parser');
 
 export const authRouter = express.Router();
 
-const allowedOrigins = new Set([
-  'http://localhost:5173',
+const allowedOrigins = new Set(
+  isProduction
+    ? (process.env.FRONTEND_BASE_URL ? [new URL(frontendBaseUrl).origin] : [])
+    : [  'http://localhost:5173',
   'http://localhost:3000',
 ]);
 

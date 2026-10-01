@@ -1,4 +1,3 @@
-import cors from "cors";
 import express from "express";
 import morgan from "morgan";
 import path from "path";
@@ -15,7 +14,6 @@ const port = Number(process.env.PORT) || 3000;
 const frontendDist = path.join(__dirname, "..", "dist-frontend");
 
 app.use(morgan("dev"));
-app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
