@@ -19,9 +19,10 @@ export const authRouter = express.Router();
 const allowedOrigins = new Set(
   isProduction
     ? (process.env.FRONTEND_BASE_URL ? [new URL(frontendBaseUrl).origin] : [])
-    : [  'http://localhost:5173',
-  'http://localhost:3000',
-]);
+    : ['http://localhost:5173', 'http://localhost:3000']
+);
+
+const mailSender = createMailSender();
 
 // Eメール正規化の例
 // " User@example.com " → "user@example.com"
@@ -449,8 +450,6 @@ authRouter.post('/api/auth/password-reset/request', async (req, res) => {
 
   // URLの構築
   const resetUrl = `${frontendBaseUrl}/password-reset/${resetToken}`;
-  //TODO パスワードリセット要求のメールを送信する
-  const mailSender = createMailSender();
   await mailSender.sendPasswordResetEmail(normalizedEmail, resetUrl);
 
   return res.status(200).json({});
