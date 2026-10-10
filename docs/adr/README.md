@@ -25,6 +25,8 @@
   - `0010-password-reset-email-delivery.md`
 - 0011: フロントエンドのログイン画面遷移方式を定める
   - `0011-frontend-login-navigation.md`
+- 0012: AWSリソース操作はIAM Identity Center、EC2実行権限は専用ロールに分離する
+  - `0012-aws-identity-and-ec2-role.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。
