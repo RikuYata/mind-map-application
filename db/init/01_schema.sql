@@ -2,12 +2,13 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- 既存データを破棄して、認証基盤付きの新しいテーブルを作成する
-DROP TABLE IF EXISTS nodes CASCADE;
-DROP TABLE IF EXISTS mind_maps CASCADE;
-DROP TABLE IF EXISTS access_tokens CASCADE;
-DROP TABLE IF EXISTS refresh_tokens CASCADE;
-DROP TABLE IF EXISTS sessions CASCADE;
-DROP TABLE IF EXISTS users CASCADE;
+-- 本番環境では使用しない
+-- DROP TABLE IF EXISTS nodes CASCADE;
+-- DROP TABLE IF EXISTS mind_maps CASCADE;
+-- DROP TABLE IF EXISTS access_tokens CASCADE;
+-- DROP TABLE IF EXISTS refresh_tokens CASCADE;
+-- DROP TABLE IF EXISTS sessions CASCADE;
+-- DROP TABLE IF EXISTS users CASCADE;
 
 CREATE TABLE users (
   id                         TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
