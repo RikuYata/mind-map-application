@@ -31,7 +31,6 @@ Express + TypeScript（EC2 / systemd）
 Node.jsアプリケーションは外部公開せず、Nginxからのlocalhost接続だけを許可する。
 
 ## 2. 本番投入前の停止条件
-
 以下が未完了の場合は、本番公開を開始しない。
 
 - [x] 本番ドメインが決まっている
@@ -41,9 +40,11 @@ Node.jsアプリケーションは外部公開せず、Nginxからのlocalhost�
 - [x] CORSを本番ドメインに限定している
 - [x] SESの送信元ドメインが検証済みである
 - [x] SESがSandboxの場合、テスト送信先を検証済みにしている
-- [ ] 本番メール送信処理がSESに対応している
-- [ ] Auroraのバックアップと復元方法を確認している
-- [ ] `db/init/01_schema.sql` を既存データベースへ不用意に実行しないことを確認している
+- [x] 本番メール送信処理がSESに対応している
+- [x] Auroraのバックアップと復元方法を確認している
+- [x] `db/init/01_schema.sql` を既存データベースへ不用意に実行しないことを確認している
+- [x] Auroraの作成方法、ec2との連携方法を確認している
+    .envのDB_HOSTをauroraのURIに変更する
 
 ### 現在の実装に関する注意
 
@@ -53,13 +54,13 @@ Node.jsアプリケーションは外部公開せず、Nginxからのlocalhost�
 
 | 項目                 | 設定例                 | 実際の値                    |
 | -------------------- | ---------------------- | --------------------------- |
-| AWSリージョン        | `ap-northeast-1`       |                             |
+| AWSリージョン        | `ap-northeast-1`       | `ap-northeast-1`            |
 | 本番ドメイン         | `example.com`          | chikaiteijin.tokyo          |
 | EC2ホスト名          | `app.example.com`      | mind-map.chikaiteijin.tokyo |
-| 送信元メールアドレス | `no-reply@example.com` |                             |
-| Aurora DB名          | `mindmap`              |                             |
-| Aurora DBユーザー    | `mindmap_app`          |                             |
-| SES Sandbox          | `解除済み / 未解除`    |                             |
+| 送信元メールアドレス | `no-reply@example.com` | `no-reply@example.com`      |
+| Aurora DB名          | `mindmap`              | `mindmap`                   |
+| Aurora DBユーザー    | `mindmap_app`          | `mindmap_app`               |
+| SES Sandbox          | `解除済み / 未解除`    | 未解除                      |
 
 以下では、値を次のプレースホルダーで表す。
 
@@ -70,7 +71,7 @@ Node.jsアプリケーションは外部公開せず、Nginxからのlocalhost�
 - `<DB_USER>`: アプリケーション用DBユーザー
 - `<DB_PASSWORD>`: DBパスワード
 
-## 4. AWSネットワークとIAM
+## 4. **AWSネットワークとIAM**
 
 ### 4.1 VPCとサブネット
 
@@ -104,9 +105,23 @@ SSHを `0.0.0.0/0` に公開しない。Auroraの5432もインターネットへ
 
 ### 4.3 IAM
 
-EC2にはIAMロールを付与する。AWSサービスへアクセスする場合は、必要な操作だけを許可する。SESをAPIで利用する場合は、送信元とリージョンに必要な権限だけを付与する。
+AWSリソースの作成・設定には、IAMユーザーの長期アクセスキーではなくIAM Identity Centerからサインインして作業する。EC2上のアプリケーションがAWSサービスへアクセスするためのIAMロールとは用途が異なる。
 
-長期アクセスキーをEC2上へ保存する方式は避け、IAMロールを優先する。
+#### 管理者のIdentity Center設定と利用
+
+1. AWS Organizationsを利用している場合は管理アカウントから、利用していない場合はAWSアカウントからIAM Identity Centerを有効化する。初期有効化など必要な場合を除き、ルートユーザーを日常の作業に使わない。
+2. Identity Centerのユーザーまたはグループを作成する。利用者の追加・削除を管理しやすくするため、可能ならグループで権限を割り当てる。
+3. EC2・VPC・RDS/Aurora・SESの作成と設定に必要な権限を含むPermission Setを作成し、対象AWSアカウントと作業者（またはグループ）に割り当てる。IAMロールの作成・割り当ても行う場合は、必要なIAM操作と対象ロールに限定した `iam:PassRole` を含める。広い権限が必要な初期構築では、MFAを有効にし、作業者を限定した一時的な管理者権限を使い、構築後に最小権限へ見直す。
+4. AWS access portalからIdentity Centerのユーザーでサインインし、対象アカウントとPermission Setを選択してAWSマネジメントコンソールを開く。
+5. 以後のリソース作成・設定はこのセッションで行う。作業後はサインアウトし、不要になった広い権限の割り当てを削除または縮小する。
+
+Identity Centerが利用できない場合に限ってIAMユーザーを検討し、その場合もMFAを必須にしてアクセスキーの常用を避ける。
+
+#### EC2アプリケーション用ロール
+
+EC2にはインスタンスプロファイル経由で専用IAMロールを付与する。このアプリケーションではSES APIからメールを送信するため、SES送信元IDと利用リージョンに限定した `ses:SendEmail` を許可する。Systems ManagerやSecrets Managerなどを使う場合に限り、それぞれ必要な操作と対象リソースに限定した権限を追加する。
+
+管理者の認証情報や長期アクセスキーをEC2上に保存しない。
 
 ## 5. Aurora PostgreSQLの構築
 
@@ -156,22 +171,39 @@ psql "$DATABASE_URL" -c "SELECT table_name FROM information_schema.tables WHERE 
 
 ## 6. EC2の構築
 
-以下はAmazon Linux 2023を例にした手順である。Ubuntuを使用する場合はパッケージマネージャーとサービスユーザー作成コマンドを読み替える。
+以下はAmazon Linux 2023またはUbuntuを使用する手順である。OSごとのコマンドを選択し、以降のsystemd/Nginx設定は共通で使用する。
 
 ### 6.1 インスタンス作成
 
-1. Amazon Linux 2023のEC2を作成する。
+1. Amazon Linux 2023またはUbuntuのEC2を作成する。
 2. EC2用Security Groupを指定する。
 3. Elastic IPまたは固定DNSを用意する。
 4. SSH鍵を安全に保管する。
-5. OSを更新する。
+5. OSを更新し、アプリケーションで使用するパッケージを導入する。
 
+Amazon Linux 2023の場合:
 ```bash
 sudo dnf update -y
 sudo dnf install -y git nginx postgresql15
 ```
 
-Node.jsはプロジェクトが検証したLTS版を導入する。導入後、バージョンを記録する。
+Ubuntuの場合:
+```bash
+sudo apt update
+sudo apt upgrade -y
+sudo apt install -y ca-certificates curl git nginx postgresql-client
+```
+
+Node.jsはプロジェクトの要件を満たすLTS版を導入する。Ubuntu標準リポジトリのNode.jsが要件を満たさない場合は、Node.js公式が案内する方法でLTS版を導入する。NodeSourceを利用する場合の例:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_lts.x -o /tmp/nodesource_setup.sh
+sudo -E bash /tmp/nodesource_setup.sh
+sudo apt install -y nodejs
+rm /tmp/nodesource_setup.sh
+```
+
+導入後、Node.js/npmのバージョンを記録する。
 
 ```bash
 node --version
@@ -182,8 +214,19 @@ npm --version
 
 専用ユーザーでアプリケーションを実行する。
 
+Amazon Linux 2023の場合:
 ```bash
 sudo useradd --system --home-dir /opt/mind-map-application --shell /sbin/nologin mindmap
+```
+
+Ubuntuの場合:
+```bash
+sudo adduser --system --group --home /opt/mind-map-application --shell /usr/sbin/nologin mindmap
+```
+
+どちらのOSでも、続けてアプリケーションを配置する。
+
+```bash
 sudo mkdir -p /opt/mind-map-application
 sudo chown mindmap:mindmap /opt/mind-map-application
 sudo -u mindmap git clone <REPOSITORY_URL> /opt/mind-map-application
@@ -318,8 +361,20 @@ NginxはAPIと静的ファイルをExpressへ転送する。Expressの `src/inde
 
 Certbotを導入し、Nginx用の証明書を取得する。
 
+Amazon Linux 2023の場合:
 ```bash
 sudo dnf install -y certbot python3-certbot-nginx
+```
+
+Ubuntuの場合:
+```bash
+sudo apt update
+sudo apt install -y certbot python3-certbot-nginx
+```
+
+導入後、どちらのOSでも証明書を取得する。
+
+```bash
 sudo certbot --nginx -d <DOMAIN>
 sudo nginx -t
 sudo systemctl reload nginx
