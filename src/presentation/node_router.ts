@@ -10,7 +10,7 @@ export const nodeRouter = express.Router();
 const nodeGateWay: NodeGateway = new NodeGateway();
 const maxSortOrder = 2147483647;
 
-nodeRouter.use(requireAuthSession, requireValidSession, csrfProtection);
+nodeRouter.use("/api/mind-maps", requireAuthSession, requireValidSession, csrfProtection);
 
 // :mindMapsId / :nodesId を含むルートは定義箇所を問わず必ずオーナー検証を通す（default deny）
 // Route::param()について
