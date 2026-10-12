@@ -197,7 +197,7 @@ authRouter.use(cookieParser());
 // Origin/Referer検証
 // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Origin
 // https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Referer
-authRouter.use(validateBrowserOrigin);
+authRouter.use('/api', validateBrowserOrigin);
 
 authRouter.post('/api/auth/register', async (req, res) => {
   if (!req.body || !req.get('content-type')?.startsWith('application/json')) {
