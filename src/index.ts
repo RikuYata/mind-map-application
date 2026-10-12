@@ -38,6 +38,14 @@ app.get("/", (req: express.Request, res: express.Response) => {
   return res.redirect(303, "/mind-maps");
 });
 
+app.get("/login", sendIndexHtml);
+
+app.get("/register", sendIndexHtml);
+
+app.get("/password-reset", sendIndexHtml);
+
+app.get("/password-reset/:token", sendIndexHtml);
+
 app.get("/mind-maps", sendIndexHtml);
 
 app.get("/mind-maps/:mindMapsId", sendIndexHtml);
