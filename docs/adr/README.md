@@ -27,6 +27,8 @@
   - `0011-frontend-login-navigation.md`
 - 0012: AWSリソース操作はIAM Identity Center、EC2実行権限は専用ロールに分離する
   - `0012-aws-identity-and-ec2-role.md`
+- 0013: システム全体のアーキテクチャ概要を定める
+  - `0013-system-architecture-overview.md`
 
 ## Rule
 - 仕様・実装方針を変更したら、新しい番号でADRを追加する。
